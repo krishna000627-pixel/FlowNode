@@ -224,6 +224,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         updateActiveWorkflow(wf.copy(nodes = nodes), saveDisk = false)
     }
 
+    fun resolveNodeOverlap(movedNodeId: String) {
+        val wf = _uiState.value.activeWorkflow ?: return
+        val minW = 156f
+        val minH = 142f
+        val nodes = wf.nodes.toMutableList()
+        val idx = nodes.indexOfFirst { it.id == movedNodeId }
+        if (idx < 0) return
+
+        var cur = nodes[idx]
+        repeat(12) {
+            val blocker = nodes.firstOrNull { other ->
+                other.id != cur.id &&
+                    kotlin.math.abs(cur.x - other.x) < minW &&
+                    kotlin.math.abs(cur.y - other.y) < minH
+            } ?: return@repeat
+
+            val dx = cur.x - blocker.x
+            val dy = cur.y - blocker.y
+            val pushX = minW - kotlin.math.abs(dx)
+            val pushY = minH - kotlin.math.abs(dy)
+            cur = if (pushY <= pushX) {
+                cur.copy(y = if (dy >= 0f) blocker.y + minH else blocker.y - minH)
+            } else {
+                cur.copy(x = if (dx >= 0f) blocker.x + minW else blocker.x - minW)
+            }
+        }
+        nodes[idx] = cur
+        updateActiveWorkflow(wf.copy(nodes = nodes), saveDisk = true)
+    }
+
     fun commitWorkflowToDisk() {
         repo.saveWorkflows(_uiState.value.workflows)
     }

@@ -77,6 +77,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -313,7 +314,20 @@ fun CanvasScreen(state: MainUiState, vm: MainViewModel) {
                         y = (to.y * density + portYOffset) * zoom + panY
                     )
 
-                    val wirePath = buildN8nBendPath(startPt, endPt, density * zoom)
+                    val obstacles = workflow.nodes
+                        .filter { it.id != from.id && it.id != to.id }
+                        .map { obs ->
+                            val ox = obs.x * density * zoom + panX
+                            val oy = obs.y * density * zoom + panY
+                            val pad = 12f * density * zoom
+                            Rect(
+                                left = ox - pad,
+                                top = oy - pad,
+                                right = ox + NODE_BOX_W_DP * density * zoom + pad,
+                                bottom = oy + NODE_BOX_H_DP * density * zoom + pad
+                            )
+                        }
+                    val wirePath = buildN8nBendPath(startPt, endPt, density * zoom, obstacles)
                     val isExecuted = state.nodeStatuses[from.id] == NodeRunStatus.SUCCESS &&
                         state.nodeStatuses[to.id] == NodeRunStatus.SUCCESS
                     val edgeColor = when {
@@ -359,7 +373,7 @@ fun CanvasScreen(state: MainUiState, vm: MainViewModel) {
                         .width(NODE_BOX_W_DP.dp)
                         .height(NODE_BOX_H_DP.dp)
                         .pointerInput(node.id, zoom) {
-                            detectDragGestures(onDragEnd = { vm.commitWorkflowToDisk() }) { change, dragAmount ->
+                            detectDragGestures(onDragEnd = { vm.resolveNodeOverlap(node.id) }) { change, dragAmount ->
                                 change.consume()
                                 vm.moveNode(node.id, dragAmount.x / (density * zoom), dragAmount.y / (density * zoom))
                             }
@@ -464,35 +478,99 @@ fun CanvasScreen(state: MainUiState, vm: MainViewModel) {
 /**
  * Builds an n8n-style smooth orthogonal/S-bend wire with horizontal port stubs and rounded 90-degree bends.
  */
-private fun buildN8nBendPath(start: Offset, end: Offset, scale: Float): Path {
+private fun segmentHitsRect(x1: Float, y1: Float, x2: Float, y2: Float, rect: Rect): Boolean {
+    val minX = min(x1, x2)
+    val maxX = maxOf(x1, x2)
+    val minY = min(y1, y2)
+    val maxY = maxOf(y1, y2)
+    return maxX >= rect.left && minX <= rect.right && maxY >= rect.top && minY <= rect.bottom
+}
+
+private fun addRoundedPolyline(path: Path, points: List<Offset>, cornerRadius: Float) {
+    if (points.size < 2) return
+    path.moveTo(points.first().x, points.first().y)
+    for (i in 1 until points.lastIndex) {
+        val prev = points[i - 1]
+        val curr = points[i]
+        val next = points[i + 1]
+        val dx1 = curr.x - prev.x
+        val dy1 = curr.y - prev.y
+        val dx2 = next.x - curr.x
+        val dy2 = next.y - curr.y
+        val len1 = kotlin.math.hypot(dx1.toDouble(), dy1.toDouble()).toFloat()
+        val len2 = kotlin.math.hypot(dx2.toDouble(), dy2.toDouble()).toFloat()
+        if (len1 < 1f || len2 < 1f) {
+            path.lineTo(curr.x, curr.y)
+            continue
+        }
+        val r = min(cornerRadius, min(len1 * 0.45f, len2 * 0.45f))
+        val before = Offset(curr.x - (dx1 / len1) * r, curr.y - (dy1 / len1) * r)
+        val after = Offset(curr.x + (dx2 / len2) * r, curr.y + (dy2 / len2) * r)
+        path.lineTo(before.x, before.y)
+        path.quadraticTo(curr.x, curr.y, after.x, after.y)
+    }
+    path.lineTo(points.last().x, points.last().y)
+}
+
+/**
+ * Builds an obstacle-avoiding n8n-style rounded orthogonal wire that bends cleanly around any node block
+ * instead of ever passing underneath a node.
+ */
+private fun buildN8nBendPath(start: Offset, end: Offset, scale: Float, obstacles: List<Rect>): Path {
     val path = Path()
-    path.moveTo(start.x, start.y)
     val dx = end.x - start.x
     val dy = end.y - start.y
+    val stub = 24f * scale
+    val radius = 16f * scale
 
-    if (abs(dy) < 4f * scale && dx > 0f) {
-        path.lineTo(end.x, end.y)
-        return path
-    }
-
+    // Check if standard forward orthogonal S-bend is completely clear of all node blocks
     if (dx >= 36f * scale) {
-        // Classic n8n smooth rounded orthogonal bend: horizontal -> rounded corner -> vertical -> rounded corner -> horizontal
         val midX = start.x + dx * 0.5f
-        val r = min(18f * scale, min(abs(dy) / 2f, dx / 4f))
-        val dirY = if (dy >= 0f) 1f else -1f
-
-        path.lineTo(midX - r, start.y)
-        path.quadraticTo(midX, start.y, midX, start.y + dirY * r)
-        path.lineTo(midX, end.y - dirY * r)
-        path.quadraticTo(midX, end.y, midX + r, end.y)
-        path.lineTo(end.x, end.y)
-    } else {
-        // Wrap-around loop bend when target is left/behind source
-        val stub = 26f * scale
-        val c1 = Offset(start.x + stub * 2.2f, start.y)
-        val c2 = Offset(end.x - stub * 2.2f, end.y)
-        path.cubicTo(c1.x, c1.y, c2.x, c2.y, end.x, end.y)
+        val blocked = obstacles.any { rect ->
+            segmentHitsRect(start.x, start.y, midX, start.y, rect) ||
+                segmentHitsRect(midX, start.y, midX, end.y, rect) ||
+                segmentHitsRect(midX, end.y, end.x, end.y, rect)
+        }
+        if (!blocked) {
+            if (abs(dy) < 4f * scale) {
+                path.moveTo(start.x, start.y)
+                path.lineTo(end.x, end.y)
+            } else {
+                addRoundedPolyline(
+                    path,
+                    listOf(start, Offset(midX, start.y), Offset(midX, end.y), end),
+                    radius
+                )
+            }
+            return path
+        }
     }
+
+    // Obstacle detected OR backward loop: route cleanly ABOVE or BELOW all intervening blocks!
+    val spanMinX = min(start.x, end.x) - stub
+    val spanMaxX = maxOf(start.x, end.x) + stub
+    val inCorridor = obstacles.filter { it.right >= spanMinX && it.left <= spanMaxX }
+
+    val topLaneY = (inCorridor.minOfOrNull { it.top } ?: min(start.y, end.y)) - 26f * scale
+    val bottomLaneY = (inCorridor.maxOfOrNull { it.bottom } ?: maxOf(start.y, end.y)) + 26f * scale
+    val costTop = abs(start.y - topLaneY) + abs(end.y - topLaneY)
+    val costBottom = abs(start.y - bottomLaneY) + abs(end.y - bottomLaneY)
+    val detourY = if (costTop <= costBottom) topLaneY else bottomLaneY
+
+    val outX = start.x + stub
+    val inX = end.x - stub
+    addRoundedPolyline(
+        path,
+        listOf(
+            start,
+            Offset(outX, start.y),
+            Offset(outX, detourY),
+            Offset(inX, detourY),
+            Offset(inX, end.y),
+            end
+        ),
+        radius
+    )
     return path
 }
 
