@@ -236,7 +236,7 @@ class WorkflowEngine(
             }
             "trigger_battery_level" -> readDeviceState() to "main"
             "trigger_rss_feed" -> fetchRss(eval("url")) to "main"
-            else -> runActionOrLogic(node, input, ::eval, battery, depth)
+            else -> runActionOrLogic(node, input, { k, d -> eval(k, d) }, battery, depth)
         }
     }
 
@@ -450,8 +450,7 @@ class WorkflowEngine(
                     "read" -> mergeIntoJson(input, mapOf("fileContent" to if (file.exists()) file.readText() else "")) to "main"
                     "append" -> {
                         file.parentFile?.mkdirs()
-                        file.appendText(eval("content", "") + "
-")
+                        file.appendText(eval("content", "") + "\n")
                         mergeIntoJson(input, mapOf("savedPath" to file.absolutePath)) to "main"
                     }
                     else -> {
@@ -535,8 +534,7 @@ class WorkflowEngine(
                 val outKey = eval("outputKey", "aiReply")
                 require(apiKey.isNotBlank()) { "API key required for OpenAI/OpenRouter node" }
                 val body = "{\"model\":\"$model\",\"messages\":[{\"role\":\"system\",\"content\":\"$sys\"},{\"role\":\"user\",\"content\":\"$prompt\"}]}"
-                val resp = performHttp("POST", endpoint, "Authorization: Bearer $apiKey
-Content-Type: application/json", body)
+                val resp = performHttp("POST", endpoint, "Authorization: Bearer $apiKey\nContent-Type: application/json", body)
                 val reply = ExpressionEvaluator.extractPath(resp, "choices.0.message.content") ?: resp.toString()
                 mergeIntoJson(input, mapOf(outKey to reply.trim())) to "main"
             }
@@ -547,8 +545,7 @@ Content-Type: application/json", body)
                 val append = eval("appendText", "")
                 if (append.isNotBlank()) prev.add(append)
                 val trimmed = prev.takeLast(maxTurns)
-                val joined = trimmed.joinToString("
-")
+                val joined = trimmed.joinToString("\n")
                 repository.kvSet(sid, joined)
                 mergeIntoJson(input, mapOf("memoryHistory" to joined)) to "main"
             }
@@ -819,10 +816,8 @@ Content-Type: application/json", body)
                 val repo = eval("repo", "krishna000627-pixel/FlowNode")
                 val token = eval("token", "")
                 val headers = buildString {
-                    append("Accept: application/vnd.github+json
-User-Agent: FlowNode-Android")
-                    if (token.isNotBlank()) append("
-Authorization: Bearer $token")
+                    append("Accept: application/vnd.github+json\nUser-Agent: FlowNode-Android")
+                    if (token.isNotBlank()) append("\nAuthorization: Bearer $token")
                 }
                 val action = eval("action", "repo_info").lowercase()
                 val resp = when (action) {
@@ -841,25 +836,20 @@ Authorization: Bearer $token")
                 val dbId = eval("databaseId", "")
                 val title = jsonEscape(eval("title", "FlowNode Entry"))
                 val body = "{\"parent\":{\"database_id\":\"$dbId\"},\"properties\":{\"Name\":{\"title\":[{\"text\":{\"content\":\"$title\"}}]}}}"
-                performHttp("POST", "https://api.notion.com/v1/pages", "Authorization: Bearer $token
-Notion-Version: 2022-06-28
-Content-Type: application/json", body) to "main"
+                performHttp("POST", "https://api.notion.com/v1/pages", "Authorization: Bearer $token\nNotion-Version: 2022-06-28\nContent-Type: application/json", body) to "main"
             }
             "net_google_sheets" -> performHttp("POST", eval("webhookUrl", ""), "Content-Type: application/json", eval("rowJson", "{}")) to "main"
             "net_airtable_api" -> {
                 val token = eval("token", "")
                 val base = eval("baseId", "")
                 val table = URLEncoder.encode(eval("tableName", "Tasks"), "UTF-8")
-                performHttp("POST", "https://api.airtable.com/v0/$base/$table", "Authorization: Bearer $token
-Content-Type: application/json", "{\"fields\":${eval("fieldsJson", "{}")}}") to "main"
+                performHttp("POST", "https://api.airtable.com/v0/$base/$table", "Authorization: Bearer $token\nContent-Type: application/json", "{\"fields\":${eval("fieldsJson", "{}")}}") to "main"
             }
             "net_supabase_api" -> {
                 val base = eval("projectUrl", "").trimEnd('/')
                 val key = eval("apiKey", "")
                 val table = eval("table", "logs")
-                performHttp(eval("method", "POST").uppercase(), "$base/rest/v1/$table", "apikey: $key
-Authorization: Bearer $key
-Content-Type: application/json", eval("body", "{}")) to "main"
+                performHttp(eval("method", "POST").uppercase(), "$base/rest/v1/$table", "apikey: $key\nAuthorization: Bearer $key\nContent-Type: application/json", eval("body", "{}")) to "main"
             }
             "net_firebase_rtdb" -> {
                 val base = eval("dbUrl", "").trimEnd('/')
@@ -888,8 +878,7 @@ Content-Type: application/json", eval("body", "{}")) to "main"
             "net_email_webhook" -> {
                 val key = eval("apiKey", "")
                 val body = "{\"from\":\"${jsonEscape(eval("from", ""))}\",\"to\":[\"${jsonEscape(eval("to", ""))}\"],\"subject\":\"${jsonEscape(eval("subject", ""))}\",\"text\":\"${jsonEscape(eval("text", ""))}\"}"
-                performHttp("POST", "https://api.resend.com/emails", "Authorization: Bearer $key
-Content-Type: application/json", body) to "main"
+                performHttp("POST", "https://api.resend.com/emails", "Authorization: Bearer $key\nContent-Type: application/json", body) to "main"
             }
             "net_ping_check" -> {
                 val t0 = System.currentTimeMillis()
@@ -1069,9 +1058,7 @@ Content-Type: application/json", body) to "main"
     }
 
     private fun jsonEscape(s: String): String =
-        s.replace("\\", "\\\\").replace("\"", "\\\"").replace("
-", "\\n").replace("
-", "")
+        s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\n", "")
 
     private fun mergeIntoJson(base: JsonElement, extras: Map<String, String>): JsonObject {
         val map = mutableMapOf<String, JsonElement>()
