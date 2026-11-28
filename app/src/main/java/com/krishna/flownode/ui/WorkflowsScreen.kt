@@ -2,9 +2,6 @@
 
 package com.krishna.flownode.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,9 +23,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Upload
@@ -36,12 +33,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -55,24 +50,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.krishna.flownode.model.NodeCatalog
 import com.krishna.flownode.model.Workflow
+import com.krishna.flownode.ui.components.FlowToggle
 import com.krishna.flownode.ui.theme.FlowColors
 
 @Composable
 fun WorkflowsScreen(state: MainUiState, vm: MainViewModel) {
-    val context = LocalContext.current
     var showCreateDialog by remember { mutableStateOf(false) }
-    var showImportDialog by remember { mutableStateOf(false) }
-    var exportPreviewJson by remember { mutableStateOf<String?>(null) }
+    var showJsonImportPage by remember { mutableStateOf(false) }
+    var exportJsonPageContent by remember { mutableStateOf<String?>(null) }
 
     val grantedCount = state.permissions.count { it.granted }
     val totalPerms = state.permissions.size
+    val allPermsGranted = totalPerms > 0 && grantedCount == totalPerms
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -88,15 +83,13 @@ fun WorkflowsScreen(state: MainUiState, vm: MainViewModel) {
                     }
                 },
                 actions = {
-                    IconButton(onClick = { vm.selectTab(MainTab.SETTINGS) }) {
-                        Icon(
-                            Icons.Rounded.Shield,
-                            contentDescription = "Permissions",
-                            tint = if (grantedCount == totalPerms && totalPerms > 0) FlowColors.SuccessGreen else FlowColors.TriggerAmber
-                        )
+                    if (!allPermsGranted) {
+                        IconButton(onClick = { vm.selectTab(MainTab.SETTINGS) }) {
+                            Icon(Icons.Rounded.Shield, contentDescription = "Permissions", tint = FlowColors.TriggerAmber)
+                        }
                     }
-                    IconButton(onClick = { showImportDialog = true }) {
-                        Icon(Icons.Rounded.Download, contentDescription = "Import JSON", tint = FlowColors.TextPrimary)
+                    IconButton(onClick = { showJsonImportPage = true }) {
+                        Icon(Icons.Rounded.Code, contentDescription = "JSON Prompt to Workflow", tint = FlowColors.AccentCoral)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -110,33 +103,35 @@ fun WorkflowsScreen(state: MainUiState, vm: MainViewModel) {
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Quick Permission Readiness Banner
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(FlowColors.SurfaceElevated)
-                            .border(1.dp, FlowColors.Border, RoundedCornerShape(12.dp))
-                            .clickable { vm.selectTab(MainTab.SETTINGS) }
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Non-Root Permission Reliability: $grantedCount / $totalPerms",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = FlowColors.TextPrimary
-                            )
-                            Text(
-                                "Tap to grant Notification Listener, Accessibility, SMS & special accesses",
-                                fontSize = 11.sp,
-                                color = FlowColors.TextSecondary
-                            )
+                // Hide permission banner completely once all 17/17 permissions are granted
+                if (!allPermsGranted) {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(FlowColors.SurfaceElevated)
+                                .border(1.dp, FlowColors.TriggerAmber.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                                .clickable { vm.selectTab(MainTab.SETTINGS) }
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "Permissions: $grantedCount / $totalPerms granted",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = FlowColors.TextPrimary
+                                )
+                                Text(
+                                    "Tap to grant remaining non-root permissions",
+                                    fontSize = 11.sp,
+                                    color = FlowColors.TextSecondary
+                                )
+                            }
+                            Text("Setup →", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = FlowColors.AccentCoral)
                         }
-                        Text("Setup →", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = FlowColors.AccentCoral)
                     }
                 }
 
@@ -148,22 +143,23 @@ fun WorkflowsScreen(state: MainUiState, vm: MainViewModel) {
                         onRun = { vm.runWorkflow(wf) },
                         onToggleActive = { vm.toggleWorkflowActive(wf.id) },
                         onDuplicate = { vm.duplicateWorkflow(wf) },
-                        onExport = { exportPreviewJson = vm.exportWorkflowJson(wf) },
+                        onExport = { exportJsonPageContent = vm.exportWorkflowJson(wf) },
                         onDelete = { vm.deleteWorkflow(wf.id) }
                     )
                 }
-                item { Spacer(Modifier.height(72.dp)) }
+                item { Spacer(Modifier.height(76.dp)) }
             }
         }
 
-        FloatingActionButton(
+        ExtendedFloatingActionButton(
             onClick = { showCreateDialog = true },
             containerColor = FlowColors.AccentCoral,
             contentColor = Color.White,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp)
-        ) {
-            Icon(Icons.Rounded.Add, contentDescription = "New Workflow")
-        }
+            shape = RoundedCornerShape(18.dp),
+            icon = { Icon(Icons.Rounded.Add, contentDescription = "New Workflow") },
+            text = { Text("New Flow", fontWeight = FontWeight.Bold, fontSize = 13.sp) },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+        )
     }
 
     if (showCreateDialog) {
@@ -172,7 +168,7 @@ fun WorkflowsScreen(state: MainUiState, vm: MainViewModel) {
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },
             containerColor = FlowColors.SurfaceElevated,
-            title = { Text("New Workflow", color = FlowColors.TextPrimary) },
+            title = { Text("New Workflow", color = FlowColors.TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Workflow Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -183,49 +179,26 @@ fun WorkflowsScreen(state: MainUiState, vm: MainViewModel) {
                 Button(
                     onClick = { vm.createNewWorkflow(name, desc); showCreateDialog = false },
                     colors = ButtonDefaults.buttonColors(containerColor = FlowColors.AccentCoral)
-                ) { Text("Create") }
+                ) { Text("Create", color = Color.White) }
             },
             dismissButton = { TextButton(onClick = { showCreateDialog = false }) { Text("Cancel") } }
         )
     }
 
-    if (showImportDialog) {
-        var jsonInput by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showImportDialog = false },
-            containerColor = FlowColors.SurfaceElevated,
-            title = { Text("Import Workflow JSON", color = FlowColors.TextPrimary) },
-            text = {
-                OutlinedTextField(value = jsonInput, onValueChange = { jsonInput = it }, label = { Text("Paste FlowNode JSON") }, minLines = 5, maxLines = 8, modifier = Modifier.fillMaxWidth())
-            },
-            confirmButton = {
-                Button(
-                    onClick = { vm.importWorkflowJson(jsonInput); showImportDialog = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = FlowColors.AccentCoral)
-                ) { Text("Import") }
-            },
-            dismissButton = { TextButton(onClick = { showImportDialog = false }) { Text("Cancel") } }
+    if (showJsonImportPage) {
+        JsonWorkflowFullScreen(
+            isExportMode = false,
+            onDismiss = { showJsonImportPage = false },
+            onImportJson = { raw -> vm.importWorkflowJson(raw) }
         )
     }
 
-    if (exportPreviewJson != null) {
-        val raw = exportPreviewJson!!
-        AlertDialog(
-            onDismissRequest = { exportPreviewJson = null },
-            containerColor = FlowColors.SurfaceElevated,
-            title = { Text("Export Workflow JSON", color = FlowColors.TextPrimary) },
-            text = { OutlinedTextField(value = raw, onValueChange = {}, readOnly = true, maxLines = 10, modifier = Modifier.fillMaxWidth()) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                        cm?.setPrimaryClip(ClipData.newPlainText("FlowNode JSON", raw))
-                        exportPreviewJson = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = FlowColors.AccentCoral)
-                ) { Text("Copy JSON") }
-            },
-            dismissButton = { TextButton(onClick = { exportPreviewJson = null }) { Text("Close") } }
+    if (exportJsonPageContent != null) {
+        JsonWorkflowFullScreen(
+            initialJson = exportJsonPageContent!!,
+            isExportMode = true,
+            onDismiss = { exportJsonPageContent = null },
+            onImportJson = {}
         )
     }
 }
@@ -244,9 +217,9 @@ private fun WorkflowCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(FlowColors.Surface)
-            .border(1.dp, FlowColors.Border, RoundedCornerShape(14.dp))
+            .border(1.dp, if (workflow.isActive) FlowColors.SuccessGreen.copy(alpha = 0.35f) else FlowColors.Border, RoundedCornerShape(16.dp))
             .clickable { onOpen() }
             .padding(14.dp)
     ) {
@@ -256,19 +229,20 @@ private fun WorkflowCard(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(workflow.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = FlowColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(workflow.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = FlowColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(3.dp))
                 Text(workflow.description, fontSize = 12.sp, color = FlowColors.TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            Spacer(Modifier.width(8.dp))
-            Switch(
+            Spacer(Modifier.width(10.dp))
+            FlowToggle(
                 checked = workflow.isActive,
                 onCheckedChange = { onToggleActive() },
-                colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = FlowColors.SuccessGreen)
+                activeLabel = "ACTIVE",
+                inactiveLabel = "OFF"
             )
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -278,7 +252,6 @@ private fun WorkflowCard(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PillBadge("${workflow.nodes.size} nodes", FlowColors.DeviceCyan)
                 PillBadge("${workflow.edges.size} wires", FlowColors.LogicViolet)
-                if (workflow.isActive) PillBadge("Active", FlowColors.SuccessGreen)
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -307,6 +280,6 @@ private fun PillBadge(text: String, color: Color) {
             .background(color.copy(alpha = 0.14f))
             .padding(horizontal = 8.dp, vertical = 3.dp)
     ) {
-        Text(text, fontSize = 11.sp, color = color, fontWeight = FontWeight.Medium)
+        Text(text, fontSize = 11.sp, color = color, fontWeight = FontWeight.SemiBold)
     }
 }

@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,8 +26,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -45,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.krishna.flownode.permissions.PermissionManager
+import com.krishna.flownode.ui.components.FlowToggle
 import com.krishna.flownode.ui.theme.FlowColors
 
 @Composable
@@ -58,10 +58,11 @@ fun SettingsScreen(state: MainUiState, vm: MainViewModel) {
 
     val grantedCount = state.permissions.count { it.granted }
     val totalCount = state.permissions.size
+    val allGranted = totalCount > 0 && grantedCount == totalCount
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Settings & Permissions", fontWeight = FontWeight.Bold) },
+            title = { Text("Settings", fontWeight = FontWeight.Bold) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = FlowColors.Surface, titleContentColor = FlowColors.TextPrimary)
         )
 
@@ -72,90 +73,88 @@ fun SettingsScreen(state: MainUiState, vm: MainViewModel) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // 0. 24/7 Background Trigger Engine Card
+            // 0. 24/7 Background Trigger Engine Card with sleek FlowToggle
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(FlowColors.Surface)
-                    .border(1.dp, FlowColors.Border, RoundedCornerShape(14.dp))
+                    .border(1.dp, FlowColors.Border, RoundedCornerShape(16.dp))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("24/7 Background Trigger Engine", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FlowColors.TextPrimary)
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text("24/7 Background Engine", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FlowColors.TextPrimary)
                         Text(
-                            if (state.keepAliveRunning) "Running · Shake, Screen, Wi-Fi, BT, Headset, Calls, Clipboard, Files & Geofence" else "Stopped · Enable for real-time sensor & connectivity triggers",
+                            if (state.keepAliveRunning) "Running · Shake, Wi-Fi, BT, Calls, Clipboard, Files & Geofence" else "Stopped · Enable for real-time triggers",
                             fontSize = 11.sp,
                             color = if (state.keepAliveRunning) FlowColors.SuccessGreen else FlowColors.TextSecondary
                         )
                     }
-                    Switch(
+                    FlowToggle(
                         checked = state.keepAliveRunning,
-                        onCheckedChange = { vm.toggleKeepAliveEngine() },
-                        colors = SwitchDefaults.colors(checkedTrackColor = FlowColors.SuccessGreen)
+                        onCheckedChange = { vm.toggleKeepAliveEngine() }
                     )
                 }
                 Text(
-                    "Also included: Native Quick Settings Tile (FlowNode Trigger) + NFC Tag Dispatch + Auto Error Trigger",
+                    "Includes Quick Settings Tile (FlowNode Trigger) + NFC Tag Dispatch + Auto Error Trigger",
                     fontSize = 11.sp,
                     color = FlowColors.DeviceCyan
                 )
             }
 
-            // 1. 17-Permission Non-Root Reliability Hub
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(FlowColors.Surface)
-                    .border(1.dp, FlowColors.Border, RoundedCornerShape(14.dp))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Non-Root Permission Hub", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FlowColors.TextPrimary)
-                        Text("$grantedCount of $totalCount granted · Zero root / Zero ADB", fontSize = 12.sp, color = FlowColors.SuccessGreen)
-                    }
-                    Button(
-                        onClick = {
-                            val missingRuntime = state.permissions
-                                .filter { !it.isSpecial && !it.granted }
-                                .flatMap { it.runtimePermissions }
-                                .distinct()
-                                .toTypedArray()
-                            if (missingRuntime.isNotEmpty()) {
-                                multiPermLauncher.launch(missingRuntime)
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = FlowColors.AccentCoral)
-                    ) { Text("Grant Runtime", fontSize = 11.sp, color = Color.White) }
-                }
-
-                state.permissions.forEach { item ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(FlowColors.SurfaceElevated)
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(
-                                text = item.title + if (item.isSpecial) " (Special)" else "",
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp,
-                                color = FlowColors.TextPrimary
-                            )
-                            Text(item.description, fontSize = 11.sp, color = FlowColors.TextSecondary)
+            // 1. Non-Root Permission Hub — automatically hidden once all 17/17 are granted!
+            if (!allGranted) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(FlowColors.Surface)
+                        .border(1.dp, FlowColors.Border, RoundedCornerShape(16.dp))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Non-Root Permission Hub", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FlowColors.TextPrimary)
+                            Text("$grantedCount of $totalCount granted · Zero root / Zero ADB", fontSize = 12.sp, color = FlowColors.TriggerAmber)
                         }
-                        if (item.granted) {
-                            Text("Granted", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = FlowColors.SuccessGreen)
-                        } else {
+                        Button(
+                            onClick = {
+                                val missingRuntime = state.permissions
+                                    .filter { !it.isSpecial && !it.granted }
+                                    .flatMap { it.runtimePermissions }
+                                    .distinct()
+                                    .toTypedArray()
+                                if (missingRuntime.isNotEmpty()) {
+                                    multiPermLauncher.launch(missingRuntime)
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = FlowColors.AccentCoral),
+                            shape = RoundedCornerShape(10.dp)
+                        ) { Text("Grant Runtime", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold) }
+                    }
+
+                    state.permissions.filter { !it.granted }.forEach { item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(FlowColors.SurfaceElevated)
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    text = item.title + if (item.isSpecial) " (Special)" else "",
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                    color = FlowColors.TextPrimary
+                                )
+                                Text(item.description, fontSize = 11.sp, color = FlowColors.TextSecondary)
+                            }
                             OutlinedButton(
                                 onClick = {
                                     if (item.isSpecial) {
@@ -163,9 +162,10 @@ fun SettingsScreen(state: MainUiState, vm: MainViewModel) {
                                     } else if (item.runtimePermissions.isNotEmpty()) {
                                         multiPermLauncher.launch(item.runtimePermissions.toTypedArray())
                                     }
-                                }
+                                },
+                                shape = RoundedCornerShape(10.dp)
                             ) {
-                                Text("Enable", fontSize = 11.sp, color = FlowColors.AccentCoral)
+                                Text("Enable", fontSize = 11.sp, color = FlowColors.AccentCoral, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -176,25 +176,24 @@ fun SettingsScreen(state: MainUiState, vm: MainViewModel) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(FlowColors.Surface)
-                    .border(1.dp, FlowColors.Border, RoundedCornerShape(14.dp))
+                    .border(1.dp, FlowColors.Border, RoundedCornerShape(16.dp))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("On-Device Webhook Server", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = FlowColors.TextPrimary)
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text("On-Device Webhook Server", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FlowColors.TextPrimary)
                         Text(
                             if (state.webhookRunning) "Listening on http://127.0.0.1:${state.webhookPort}" else "Stopped",
                             fontSize = 12.sp,
                             color = if (state.webhookRunning) FlowColors.SuccessGreen else FlowColors.TextSecondary
                         )
                     }
-                    Switch(
+                    FlowToggle(
                         checked = state.webhookRunning,
-                        onCheckedChange = { vm.toggleWebhookServer() },
-                        colors = SwitchDefaults.colors(checkedTrackColor = FlowColors.SuccessGreen)
+                        onCheckedChange = { vm.toggleWebhookServer() }
                     )
                 }
 
@@ -208,8 +207,9 @@ fun SettingsScreen(state: MainUiState, vm: MainViewModel) {
                     )
                     Button(
                         onClick = { portText.toIntOrNull()?.let { vm.updateWebhookPort(it) } },
-                        colors = ButtonDefaults.buttonColors(containerColor = FlowColors.AccentCoral)
-                    ) { Text("Set", color = Color.White) }
+                        colors = ButtonDefaults.buttonColors(containerColor = FlowColors.AccentCoral),
+                        shape = RoundedCornerShape(10.dp)
+                    ) { Text("Set", color = Color.White, fontWeight = FontWeight.Bold) }
                 }
 
                 val curlCmd = "curl -X POST http://127.0.0.1:${state.webhookPort}/clip -d '{\"text\":\"Hello\",\"sender\":\"Termux\"}'"
@@ -218,21 +218,29 @@ fun SettingsScreen(state: MainUiState, vm: MainViewModel) {
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,
                     color = FlowColors.DeviceCyan,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(FlowColors.CanvasBg).padding(10.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(FlowColors.CanvasBg)
+                        .clickable {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            cm?.setPrimaryClip(ClipData.newPlainText("Webhook curl", curlCmd))
+                        }
+                        .padding(10.dp)
                 )
             }
 
-            // 3. Local KV Storage
+            // 3. Global Variables / KV Store
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(FlowColors.Surface)
-                    .border(1.dp, FlowColors.Border, RoundedCornerShape(14.dp))
+                    .border(1.dp, FlowColors.Border, RoundedCornerShape(16.dp))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text("Global Variables / KV Store", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = FlowColors.TextPrimary)
+                Text("Global Variables / KV Store", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FlowColors.TextPrimary)
                 if (state.kvStore.isEmpty()) {
                     Text("No saved keys yet. Use the Global Variable / KV Store node to persist data.", fontSize = 12.sp, color = FlowColors.TextSecondary)
                 } else {
@@ -248,13 +256,14 @@ fun SettingsScreen(state: MainUiState, vm: MainViewModel) {
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                     cm?.setPrimaryClip(ClipData.newPlainText("FlowNode All Workflows", raw))
                 },
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Copy All Workflows JSON Backup", color = FlowColors.TextPrimary)
             }
 
             Spacer(Modifier.height(8.dp))
-            Text("FlowNode v2.0.0 · com.krishna.flownode · 110 Non-Root Nodes · App Hub Ready", fontSize = 11.sp, color = FlowColors.TextSecondary)
+            Text("FlowNode v2.1.0 · com.krishna.flownode · 110 Non-Root Nodes · App Hub Ready", fontSize = 11.sp, color = FlowColors.TextSecondary)
         }
     }
 }
