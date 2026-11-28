@@ -82,7 +82,7 @@ fun JsonWorkflowFullScreen(
       "name": "Notify",
       "x": 360.0,
       "y": 140.0,
-      "params": { "title": "FlowNode JSON", "message": "{{ \$json.message }}" }
+      "params": { "title": "FlowNode JSON", "message": "{{ ${'$'}json.message }}" }
     }
   ],
   "edges": [
