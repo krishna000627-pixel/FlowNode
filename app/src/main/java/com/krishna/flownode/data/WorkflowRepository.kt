@@ -2,6 +2,7 @@ package com.krishna.flownode.data
 
 import android.content.Context
 import com.krishna.flownode.model.ExecutionRecord
+import com.krishna.flownode.engine.WorkflowLayoutEngine
 import com.krishna.flownode.model.Workflow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -30,15 +31,24 @@ class WorkflowRepository(private val context: Context) {
     }
 
     fun loadWorkflows(): List<Workflow> {
-        if (!workflowsFile.exists()) {
-            val defaults = StarterTemplates.defaultWorkflows()
-            saveWorkflows(defaults)
-            return defaults
-        }
-        return runCatching {
-            json.decodeFromString<List<Workflow>>(workflowsFile.readText())
-        }.getOrElse {
+        val loaded = if (!workflowsFile.exists()) {
             StarterTemplates.defaultWorkflows()
+        } else {
+            runCatching {
+                json.decodeFromString<List<Workflow>>(workflowsFile.readText())
+            }.getOrElse {
+                StarterTemplates.defaultWorkflows()
+            }
+        }
+
+        val layoutVer = settingsPrefs.getInt("layout_version", 1)
+        return if (layoutVer < 2) {
+            val arranged = loaded.map { WorkflowLayoutEngine.autoArrange(it) }
+            saveWorkflows(arranged)
+            settingsPrefs.edit().putInt("layout_version", 2).apply()
+            arranged
+        } else {
+            loaded
         }
     }
 

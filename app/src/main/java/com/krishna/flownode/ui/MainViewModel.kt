@@ -7,6 +7,7 @@ import com.krishna.flownode.data.WorkflowRepository
 import com.krishna.flownode.engine.ScheduleWorker
 import com.krishna.flownode.engine.WebhookServer
 import com.krishna.flownode.engine.WorkflowEngine
+import com.krishna.flownode.engine.WorkflowLayoutEngine
 import com.krishna.flownode.model.ExecutionRecord
 import com.krishna.flownode.model.NodeCategory
 import com.krishna.flownode.model.NodeSpec
@@ -182,7 +183,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             id = "n_${System.currentTimeMillis()}",
             typeId = spec.id,
             name = spec.name,
-            x = maxX + 290f,
+            x = maxX + 210f,
             y = avgY,
             params = spec.defaultParams
         )
@@ -197,6 +198,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } else wf.edges
 
         updateActiveWorkflow(wf.copy(nodes = wf.nodes + newNode, edges = newEdges))
+    }
+
+    fun autoArrangeActiveWorkflow() {
+        val wf = _uiState.value.activeWorkflow ?: return
+        val arranged = WorkflowLayoutEngine.autoArrange(wf)
+        updateActiveWorkflow(arranged)
+        showMessage("Workflow arranged cleanly")
     }
 
     fun moveNode(nodeId: String, dx: Float, dy: Float) {

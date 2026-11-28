@@ -1,7 +1,10 @@
 package com.krishna.flownode.data
 
+import com.krishna.flownode.engine.WorkflowLayoutEngine
 import com.krishna.flownode.model.Workflow
+import com.krishna.flownode.engine.WorkflowLayoutEngine
 import com.krishna.flownode.model.WorkflowEdge
+import com.krishna.flownode.engine.WorkflowLayoutEngine
 import com.krishna.flownode.model.WorkflowNode
 
 object StarterTemplates {
@@ -13,7 +16,7 @@ object StarterTemplates {
         batteryNightGuardian(),
         webhookClipboardRelay(),
         weatherAndHashPipeline()
-    )
+    ).map { WorkflowLayoutEngine.autoArrange(it) }
 
     private fun whatsappAiResponder(): Workflow {
         val n1 = WorkflowNode("wa_1", "trigger_whatsapp_msg", "WhatsApp Incoming", 80f, 250f,
