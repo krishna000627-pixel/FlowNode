@@ -136,7 +136,11 @@ class FlowNotificationListenerService : NotificationListenerService() {
                                 (titleFilter.isBlank() || sender.contains(titleFilter, ignoreCase = true)) &&
                                 (textFilter.isBlank() || text.contains(textFilter, ignoreCase = true))
                         }
-                        else -> false
+                        else -> if (node.typeId.startsWith("trigger_custom_") && node.params["eventSource"].equals("notification", true)) {
+                            val pkgF = node.params["matchPackage"].orEmpty()
+                            val txtF = node.params["matchContains"].orEmpty()
+                            (pkgF.isBlank() || pkg.contains(pkgF, true)) && (txtF.isBlank() || text.contains(txtF, true))
+                        } else false
                     }
                 }
                 if (matched) {

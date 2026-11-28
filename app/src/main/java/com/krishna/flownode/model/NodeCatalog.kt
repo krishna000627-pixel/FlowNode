@@ -385,7 +385,15 @@ object NodeCatalog {
             defaultParams = mapOf("workflowName" to "Device Health Monitor"))
     )
 
+    private val customSpecs = mutableListOf<NodeSpec>()
     private val byIdMap = all.associateBy { it.id }
 
-    fun byId(id: String): NodeSpec = byIdMap[id] ?: all.first()
+    fun registerCustomTriggers(defs: List<CustomTriggerDef>) {
+        customSpecs.clear()
+        customSpecs.addAll(defs.map { it.toNodeSpec() })
+    }
+
+    fun allNodes(): List<NodeSpec> = customSpecs + all
+
+    fun byId(id: String): NodeSpec = customSpecs.firstOrNull { it.id == id } ?: byIdMap[id] ?: all.first()
 }

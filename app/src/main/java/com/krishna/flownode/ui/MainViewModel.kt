@@ -15,6 +15,7 @@ import com.krishna.flownode.model.NodeSpec
 import com.krishna.flownode.model.NodeRunStatus
 import com.krishna.flownode.model.Workflow
 import com.krishna.flownode.model.WorkflowEdge
+import com.krishna.flownode.model.CustomTriggerDef
 import com.krishna.flownode.model.WorkflowNode
 import com.krishna.flownode.permissions.PermissionItem
 import com.krishna.flownode.permissions.PermissionManager
@@ -45,6 +46,7 @@ data class MainUiState(
     val webhookPort: Int = 8787,
     val kvStore: Map<String, String> = emptyMap(),
     val permissions: List<PermissionItem> = emptyList(),
+    val customTriggers: List<CustomTriggerDef> = emptyList(),
     val snackbarMessage: String? = null
 ) {
     val activeWorkflow: Workflow?
@@ -74,6 +76,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
+        val loadedCustom = repo.loadCustomTriggers()
         val loaded = repo.loadWorkflows()
         _uiState.value = MainUiState(
             workflows = loaded,
@@ -82,7 +85,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             webhookPort = repo.webhookPort,
             keepAliveRunning = FlowKeepAliveService.isRunning,
             kvStore = repo.kvAll(),
-            permissions = PermissionManager.getAllStatuses(application)
+            permissions = PermissionManager.getAllStatuses(application),
+            customTriggers = loadedCustom
         )
         viewModelScope.launch {
             FlowEventBus.executions.collect { rec ->
@@ -288,6 +292,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun exportWorkflowJson(workflow: Workflow): String = repo.exportWorkflowJson(workflow)
     fun exportAllWorkflowsJson(): String = repo.exportAllJson()
+
+    fun getAiBuilderApiKey(): String = repo.aiBuilderApiKey
+    fun saveAiBuilderApiKey(key: String) { repo.aiBuilderApiKey = key }
+
+    fun importCustomTriggerJson(raw: String) {
+        repo.addCustomTriggerJson(raw)
+            .onSuccess { ct ->
+                _uiState.update { it.copy(customTriggers = repo.loadCustomTriggers()) }
+                showMessage("Added custom trigger \"${ct.name}\" to Node Library!")
+            }
+            .onFailure { showMessage("Invalid Trigger JSON: ${it.message}") }
+    }
 
     fun importWorkflowJson(raw: String) {
         repo.importWorkflowJson(raw)

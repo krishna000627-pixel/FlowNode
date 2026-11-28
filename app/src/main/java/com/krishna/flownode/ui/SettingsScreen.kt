@@ -299,7 +299,7 @@ fun SettingsScreen(state: MainUiState, vm: MainViewModel) {
             }
 
             Spacer(Modifier.height(8.dp))
-            Text("FlowNode v2.3.1 · com.krishna.flownode · 110 Non-Root Nodes · App Hub Ready", fontSize = 11.sp, color = FlowColors.TextSecondary)
+            Text("FlowNode v2.4.0 · com.krishna.flownode · 110 Non-Root Nodes · App Hub Ready", fontSize = 11.sp, color = FlowColors.TextSecondary)
         }
     }
 }

@@ -108,7 +108,7 @@ class WorkflowEngine(
         while (queue.isNotEmpty() && steps.size < maxSteps) {
             val (node, inputData) = queue.removeFirst()
             val count = visitedCount.getOrDefault(node.id, 0)
-            if (count >= 3) continue
+            if (count >= 1) continue
             visitedCount[node.id] = count + 1
 
             onNodeStatus(node.id, NodeRunStatus.RUNNING)
@@ -237,7 +237,10 @@ class WorkflowEngine(
             }
             "trigger_battery_level" -> readDeviceState() to "main"
             "trigger_rss_feed" -> fetchRss(eval("url")) to "main"
-            else -> runActionOrLogic(node, input, { k, d -> eval(k, d) }, battery, depth)
+            else -> if (node.typeId.startsWith("trigger_custom_")) {
+                val payload = overrideInputJson ?: node.params["payload"] ?: "{}"
+                ExpressionEvaluator.parseJsonSafe(payload) to "main"
+            } else runActionOrLogic(node, input, { k, d -> eval(k, d) }, battery, depth)
         }
     }
 
@@ -987,7 +990,7 @@ class WorkflowEngine(
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .build()
-        nm.notify((System.currentTimeMillis() % 100_000).toInt(), notif)
+        nm.notify((title + ":" + message.take(24)).hashCode(), notif)
     }
 
     private fun readBatteryPercent(): Int {

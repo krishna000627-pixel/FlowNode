@@ -72,7 +72,7 @@ fun NodePickerSheet(
     var dragAccum by remember { mutableFloatStateOf(0f) }
 
     val filtered = remember(query, selectedCategory, selectedOrigin) {
-        NodeCatalog.all.filter { spec ->
+        NodeCatalog.allNodes().filter { spec ->
             val catOk = selectedCategory == null || spec.category == selectedCategory
             val originOk = selectedOrigin == null || spec.origin == selectedOrigin
             val q = query.trim()
@@ -86,15 +86,13 @@ fun NodePickerSheet(
         }
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(FlowColors.CanvasBg)
+            .imePadding()
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = FlowColors.CanvasBg
-        ) {
-            Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+        Column(modifier = Modifier.fillMaxSize()) {
                 // Swipe-down header handle
                 Column(
                     modifier = Modifier
@@ -129,7 +127,7 @@ fun NodePickerSheet(
                     ) {
                         Column {
                             Text("Node Library", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = FlowColors.TextPrimary)
-                            Text("Swipe down to close · Showing ${filtered.size} of ${NodeCatalog.all.size} non-root nodes", fontSize = 11.sp, color = FlowColors.AccentCoral)
+                            Text("Swipe down to close · Showing ${filtered.size} of ${NodeCatalog.allNodes().size} non-root nodes", fontSize = 11.sp, color = FlowColors.AccentCoral)
                         }
                         IconButton(onClick = onDismiss) {
                             Icon(Icons.Rounded.Close, contentDescription = "Close", tint = FlowColors.TextPrimary)
@@ -162,12 +160,12 @@ fun NodePickerSheet(
                             FilterChip(
                                 selected = selectedOrigin == null,
                                 onClick = { selectedOrigin = null },
-                                label = { Text("All (${NodeCatalog.all.size})", fontSize = 11.sp) },
+                                label = { Text("All (${NodeCatalog.allNodes().size})", fontSize = 11.sp) },
                                 colors = FilterChipDefaults.filterChipColors(selectedContainerColor = FlowColors.AccentCoral, selectedLabelColor = Color.White)
                             )
                         }
                         items(NodeOrigin.entries) { orig ->
-                            val cnt = NodeCatalog.all.count { it.origin == orig }
+                            val cnt = NodeCatalog.allNodes().count { it.origin == orig }
                             FilterChip(
                                 selected = selectedOrigin == orig,
                                 onClick = { selectedOrigin = if (selectedOrigin == orig) null else orig },
@@ -188,7 +186,7 @@ fun NodePickerSheet(
                             )
                         }
                         items(NodeCategory.entries) { cat ->
-                            val cnt = NodeCatalog.all.count { it.category == cat }
+                            val cnt = NodeCatalog.allNodes().count { it.category == cat }
                             FilterChip(
                                 selected = selectedCategory == cat,
                                 onClick = { selectedCategory = if (selectedCategory == cat) null else cat },
@@ -251,7 +249,6 @@ fun NodePickerSheet(
                     }
                     item { Spacer(Modifier.height(28.dp)) }
                 }
-            }
         }
     }
 }

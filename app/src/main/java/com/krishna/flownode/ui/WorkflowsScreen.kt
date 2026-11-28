@@ -190,8 +190,11 @@ fun WorkflowsScreen(state: MainUiState, vm: MainViewModel) {
     if (showJsonImportPage) {
         JsonWorkflowFullScreen(
             isExportMode = false,
+            savedApiKey = vm.getAiBuilderApiKey(),
+            onSaveApiKey = { vm.saveAiBuilderApiKey(it) },
             onDismiss = { showJsonImportPage = false },
-            onImportJson = { raw -> vm.importWorkflowJson(raw) }
+            onImportJson = { raw -> vm.importWorkflowJson(raw) },
+            onImportCustomTrigger = { raw -> vm.importCustomTriggerJson(raw) }
         )
     }
 

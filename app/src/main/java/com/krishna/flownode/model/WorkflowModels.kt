@@ -18,7 +18,8 @@ enum class NodeOrigin(val badge: String) {
     N8N("n8n"),
     TASKER("Tasker"),
     MACRODROID("MacroDroid"),
-    UNIFIED("Unified")
+    UNIFIED("Unified"),
+    CUSTOM("Custom")
 }
 
 data class NodeSpec(
@@ -89,3 +90,33 @@ data class ExecutionRecord(
     val success: Boolean,
     val steps: List<NodeExecutionStep>
 )
+
+@Serializable
+data class CustomTriggerDef(
+    val id: String,
+    val name: String,
+    val description: String = "User-defined custom JSON trigger",
+    val eventSource: String = "manual", // "manual", "notification", "sms", "webhook"
+    val matchPackage: String = "",
+    val matchContains: String = "",
+    val defaultPayload: String = "{}"
+) {
+    fun toNodeSpec(): NodeSpec = NodeSpec(
+        id = id,
+        name = name,
+        category = NodeCategory.TRIGGER,
+        origin = NodeOrigin.CUSTOM,
+        description = "$description [$eventSource]",
+        requiredPermission = when (eventSource.lowercase()) {
+            "notification" -> "NOTIFICATION_LISTENER"
+            "sms" -> "SMS"
+            else -> null
+        },
+        defaultParams = mapOf(
+            "eventSource" to eventSource,
+            "matchPackage" to matchPackage,
+            "matchContains" to matchContains,
+            "payload" to defaultPayload
+        )
+    )
+}

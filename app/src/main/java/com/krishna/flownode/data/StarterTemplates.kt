@@ -73,9 +73,9 @@ object StarterTemplates {
         val n1 = WorkflowNode("c_1", "trigger_manual", "Manual Trigger", 80f, 250f,
             mapOf("payload" to "{\"coin\": \"bitcoin\"}"))
         val n2 = WorkflowNode("c_2", "net_http_request", "Fetch BTC Price", 380f, 250f,
-            mapOf("method" to "GET", "url" to "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd", "headers" to "Accept: application/json", "body" to ""))
+            mapOf("method" to "GET", "url" to "https://api.coinbase.com/v2/prices/BTC-USD/spot", "headers" to "Accept: application/json", "body" to ""))
         val n3 = WorkflowNode("c_3", "data_json_extract", "Extract USD", 680f, 250f,
-            mapOf("sourcePath" to "bitcoin.usd", "outputKey" to "price"))
+            mapOf("sourcePath" to "data.amount", "outputKey" to "price"))
         val n4 = WorkflowNode("c_4", "dev_notification", "Notify BTC Price", 980f, 250f,
             mapOf("title" to "BTC Live Price", "message" to "Bitcoin is \${{ \$json.price }} USD"))
         return Workflow(

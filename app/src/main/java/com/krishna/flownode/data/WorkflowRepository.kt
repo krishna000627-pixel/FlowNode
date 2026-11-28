@@ -3,6 +3,8 @@ package com.krishna.flownode.data
 import android.content.Context
 import com.krishna.flownode.model.ExecutionRecord
 import com.krishna.flownode.engine.WorkflowLayoutEngine
+import com.krishna.flownode.model.CustomTriggerDef
+import com.krishna.flownode.model.NodeCatalog
 import com.krishna.flownode.model.Workflow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -21,6 +23,9 @@ class WorkflowRepository(private val context: Context) {
 
     private val executionsFile: File
         get() = File(context.filesDir, "flownode_executions_v1.json")
+
+    private val customTriggersFile: File
+        get() = File(context.filesDir, "flownode_custom_triggers_v1.json")
 
     private val kvPrefs by lazy {
         context.getSharedPreferences("flownode_kv_store", Context.MODE_PRIVATE)
@@ -96,6 +101,29 @@ class WorkflowRepository(private val context: Context) {
     var webhookPort: Int
         get() = settingsPrefs.getInt("webhook_port", 8787)
         set(value) = settingsPrefs.edit().putInt("webhook_port", value).apply()
+
+    fun loadCustomTriggers(): List<CustomTriggerDef> {
+        if (!customTriggersFile.exists()) return emptyList()
+        val list = runCatching {
+            json.decodeFromString<List<CustomTriggerDef>>(customTriggersFile.readText())
+        }.getOrDefault(emptyList())
+        NodeCatalog.registerCustomTriggers(list)
+        return list
+    }
+
+    fun addCustomTriggerJson(raw: String): Result<CustomTriggerDef> = runCatching {
+        val parsed = json.decodeFromString<CustomTriggerDef>(raw.trim())
+        val safeId = if (parsed.id.startsWith("trigger_custom_")) parsed.id else "trigger_custom_${System.currentTimeMillis()}"
+        val clean = parsed.copy(id = safeId)
+        val updated = listOf(clean) + loadCustomTriggers().filterNot { it.id == clean.id }
+        customTriggersFile.writeText(json.encodeToString(updated))
+        NodeCatalog.registerCustomTriggers(updated)
+        clean
+    }
+
+    var aiBuilderApiKey: String
+        get() = settingsPrefs.getString("ai_builder_api_key", "") ?: ""
+        set(value) = settingsPrefs.edit().putString("ai_builder_api_key", value).apply()
 
     var keepAliveEnabled: Boolean
         get() = settingsPrefs.getBoolean("keep_alive_enabled", false)
