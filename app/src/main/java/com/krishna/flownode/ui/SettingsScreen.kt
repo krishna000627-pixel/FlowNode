@@ -12,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -62,6 +63,7 @@ fun SettingsScreen(state: MainUiState, vm: MainViewModel) {
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
+            windowInsets = WindowInsets(0.dp),
             title = { Text("Settings", fontWeight = FontWeight.Bold) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = FlowColors.Surface, titleContentColor = FlowColors.TextPrimary)
         )
@@ -263,7 +265,7 @@ fun SettingsScreen(state: MainUiState, vm: MainViewModel) {
             }
 
             Spacer(Modifier.height(8.dp))
-            Text("FlowNode v2.2.0 · com.krishna.flownode · 110 Non-Root Nodes · App Hub Ready", fontSize = 11.sp, color = FlowColors.TextSecondary)
+            Text("FlowNode v2.2.2 · com.krishna.flownode · 110 Non-Root Nodes · App Hub Ready", fontSize = 11.sp, color = FlowColors.TextSecondary)
         }
     }
 }

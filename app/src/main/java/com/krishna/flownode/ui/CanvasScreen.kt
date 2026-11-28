@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -73,6 +74,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -105,8 +107,8 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 private const val TILE_SIZE_DP = 76f
-private const val NODE_BOX_W_DP = 132f
-private const val NODE_BOX_H_DP = 118f
+private const val NODE_BOX_W_DP = 144f
+private const val NODE_BOX_H_DP = 136f
 
 @Composable
 fun CanvasScreen(state: MainUiState, vm: MainViewModel) {
@@ -152,6 +154,7 @@ fun CanvasScreen(state: MainUiState, vm: MainViewModel) {
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
+            windowInsets = WindowInsets(0.dp),
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(FlowColors.AccentCoral))
@@ -265,6 +268,7 @@ fun CanvasScreen(state: MainUiState, vm: MainViewModel) {
                 .weight(1f)
                 .fillMaxWidth()
                 .background(FlowColors.CanvasBg)
+                .clipToBounds()
                 .onSizeChanged { viewportSize = it }
                 .pointerInput(workflow.id) {
                     detectTransformGestures { _, pan, gestureZoom, _ ->
@@ -650,7 +654,8 @@ private fun N8nNodeTile(
         )
         Text(
             text = spec.name,
-            fontSize = 9.5.sp,
+            fontSize = 10.sp,
+            lineHeight = 13.sp,
             color = FlowColors.TextSecondary,
             textAlign = TextAlign.Center,
             maxLines = 1,
