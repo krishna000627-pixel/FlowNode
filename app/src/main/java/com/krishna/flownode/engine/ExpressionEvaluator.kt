@@ -20,12 +20,13 @@ object ExpressionEvaluator {
         template: String,
         currentJson: JsonElement,
         nodeOutputs: Map<String, JsonElement>,
-        batteryPercent: Int = -1
+        batteryPercent: Int = -1,
+        credentials: Map<String, String> = emptyMap()
     ): String {
         if (!template.contains("{{")) return template
         return exprRegex.replace(template) { match ->
             val expr = match.groupValues[1].trim()
-            resolveExpression(expr, currentJson, nodeOutputs, batteryPercent)
+            resolveExpression(expr, currentJson, nodeOutputs, batteryPercent, credentials)
         }
     }
 
@@ -33,13 +34,18 @@ object ExpressionEvaluator {
         expr: String,
         currentJson: JsonElement,
         nodeOutputs: Map<String, JsonElement>,
-        batteryPercent: Int
+        batteryPercent: Int,
+        credentials: Map<String, String>
     ): String {
         return when {
             expr == "\$now" -> SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
             expr == "\$timestamp" -> System.currentTimeMillis().toString()
             expr == "\$battery" -> batteryPercent.toString()
             expr == "\$json" -> currentJson.toString()
+            expr.startsWith("\$cred.") -> {
+                val key = expr.removePrefix("\$cred.").trim().lowercase()
+                credentials[key] ?: ""
+            }
             expr.startsWith("\$json.") -> {
                 val path = expr.removePrefix("\$json.")
                 extractPath(currentJson, path) ?: ""
@@ -81,10 +87,6 @@ object ExpressionEvaluator {
             .getOrElse { JsonObject(mapOf("raw" to JsonPrimitive(trimmed))) }
     }
 
-    private fun elementToPlainString(el: JsonElement): String {
-        return when (el) {
-            is JsonPrimitive -> el.contentOrNull ?: el.toString()
-            else -> el.toString()
-        }
-    }
+    private fun elementToPlainString(el: JsonElement): String =
+        if (el is JsonPrimitive) el.contentOrNull ?: el.toString() else el.toString()
 }

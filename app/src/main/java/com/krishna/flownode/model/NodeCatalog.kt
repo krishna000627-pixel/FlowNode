@@ -382,7 +382,46 @@ object NodeCatalog {
             defaultParams = mapOf("url" to "https://api.github.com")),
         NodeSpec("net_execute_subworkflow", "Execute Sub-Workflow", NodeCategory.WEB_INTEGRATIONS, NodeOrigin.N8N,
             "Runs another saved FlowNode workflow by name or ID",
-            defaultParams = mapOf("workflowName" to "Device Health Monitor"))
+            defaultParams = mapOf("workflowName" to "Device Health Monitor")),
+        // ==================== v3.0.0 POWERHOUSE NODES ====================
+        NodeSpec("ai_agent_autonomous", "AI Agent (Tool-Calling)", NodeCategory.MESSAGING_AI, NodeOrigin.N8N,
+            "Autonomous Gemini/Groq agent that calls device tools (DeviceInfo, Weather, HTTP, Notify, Clipboard, KV)",
+            defaultParams = mapOf(
+                "apiKey" to "{{ \$cred.gemini }}",
+                "model" to "gemini-2.5-flash",
+                "goal" to "Check battery and weather for Bhopal, then post a brief notification",
+                "allowedTools" to "device_info,weather,notify,clipboard,kv_set",
+                "outputKey" to "agentResult"
+            )),
+        NodeSpec("data_script_engine", "Script Engine (Multi-Line)", NodeCategory.DATA, NodeOrigin.N8N,
+            "Runs multi-line local scripts: set k = val, math a + b, upper/lower/trim/replace, split",
+            defaultParams = mapOf(
+                "script" to "set clean = trim({{ \$json.text }})\nset loud = upper(clean)",
+                "outputKey" to "scriptOut"
+            )),
+        NodeSpec("ui_tap_xy", "RPA: Tap Coordinates (X,Y)", NodeCategory.UI_ACCESSIBILITY, NodeOrigin.UNIFIED,
+            "Performs a non-root Accessibility tap at exact screen pixel X, Y coordinates",
+            requiredPermission = "ACCESSIBILITY",
+            defaultParams = mapOf("x" to "540", "y" to "1200")),
+        NodeSpec("ui_swipe_gesture", "RPA: Swipe / Scroll", NodeCategory.UI_ACCESSIBILITY, NodeOrigin.UNIFIED,
+            "Performs a smooth non-root swipe gesture from (x1,y1) to (x2,y2)",
+            requiredPermission = "ACCESSIBILITY",
+            defaultParams = mapOf("x1" to "540", "y1" to "1600", "x2" to "540", "y2" to "600", "durationMs" to "320")),
+        NodeSpec("ui_type_text", "RPA: Type into Field", NodeCategory.UI_ACCESSIBILITY, NodeOrigin.UNIFIED,
+            "Types evaluated text directly into the currently focused input box",
+            requiredPermission = "ACCESSIBILITY",
+            defaultParams = mapOf("text" to "{{ \$json.message }}")),
+        NodeSpec("ui_read_screen", "RPA: Read Screen Text", NodeCategory.UI_ACCESSIBILITY, NodeOrigin.UNIFIED,
+            "Captures all visible text on the current screen into a JSON field",
+            requiredPermission = "ACCESSIBILITY",
+            defaultParams = mapOf("outputKey" to "screenText")),
+        NodeSpec("ui_wait_for_text", "RPA: Wait for UI Text", NodeCategory.UI_ACCESSIBILITY, NodeOrigin.UNIFIED,
+            "Polls active screen up to timeoutMs until target text appears, routing True/False",
+            requiredPermission = "ACCESSIBILITY",
+            defaultParams = mapOf("targetText" to "Confirm", "timeoutMs" to "5000")),
+        NodeSpec("canvas_sticky_note", "Sticky Note (Canvas)", NodeCategory.LOGIC, NodeOrigin.N8N,
+            "Visual documentation note card placed directly on the canvas",
+            defaultParams = mapOf("note" to "Document this section of your workflow here...")),
     )
 
     private val customSpecs = mutableListOf<NodeSpec>()

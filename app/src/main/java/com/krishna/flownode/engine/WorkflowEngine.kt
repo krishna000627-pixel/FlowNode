@@ -34,6 +34,7 @@ import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.krishna.flownode.FlowNodeApp
 import com.krishna.flownode.R
+import com.krishna.flownode.data.CredentialsVault
 import com.krishna.flownode.data.WorkflowRepository
 import com.krishna.flownode.model.ExecutionRecord
 import com.krishna.flownode.model.NodeCategory
@@ -75,6 +76,7 @@ class WorkflowEngine(
 ) {
 
     private var torchState = false
+    private val vault by lazy { CredentialsVault(context) }
 
     suspend fun execute(
         workflow: Workflow,
@@ -84,6 +86,23 @@ class WorkflowEngine(
         onNodeStatus: (nodeId: String, status: NodeRunStatus) -> Unit = { _, _ -> }
     ): ExecutionRecord = withContext(Dispatchers.IO) {
         val startAll = System.currentTimeMillis()
+        if (workflow.cooldownSeconds > 0 && triggerSource != "Manual" && triggerSource != "Home Shortcut") {
+            val lastRunKey = "_cooldown_${workflow.id}"
+            val lastMs = repository.kvGet(lastRunKey).toLongOrNull() ?: 0L
+            if (startAll - lastMs < workflow.cooldownSeconds * 1000L) {
+                return@withContext ExecutionRecord(
+                    id = "exec_$startAll",
+                    workflowId = workflow.id,
+                    workflowName = workflow.name,
+                    triggerSource = "$triggerSource (Cooldown)",
+                    startedAt = startAll,
+                    durationMs = 0L,
+                    success = true,
+                    steps = emptyList()
+                )
+            }
+            repository.kvSet(lastRunKey, startAll.toString())
+        }
         val steps = mutableListOf<NodeExecutionStep>()
         val nodeOutputsByName = mutableMapOf<String, JsonElement>()
         val nodeMap = workflow.nodes.associateBy { it.id }
@@ -116,7 +135,11 @@ class WorkflowEngine(
             val battery = readBatteryPercent()
 
             try {
-                val (output, activeBranch) = runNode(node, inputData, nodeOutputsByName, battery, overrideInputJson, depth)
+                val (output, activeBranch) = if (!node.pinnedOutputJson.isNullOrBlank()) {
+                    ExpressionEvaluator.parseJsonSafe(node.pinnedOutputJson) to "main"
+                } else {
+                    runNode(node, inputData, nodeOutputsByName, battery, overrideInputJson, depth)
+                }
                 val duration = System.currentTimeMillis() - nodeStart
                 nodeOutputsByName[node.name] = output
                 onNodeStatus(node.id, NodeRunStatus.SUCCESS)
@@ -205,7 +228,7 @@ class WorkflowEngine(
     ): Pair<JsonElement, String?> {
         fun eval(key: String, default: String = ""): String {
             val raw = node.params[key] ?: node.spec().defaultParams[key] ?: default
-            return ExpressionEvaluator.evaluate(raw, input, nodeOutputs, battery)
+            return ExpressionEvaluator.evaluate(raw, input, nodeOutputs, battery, vault.allRaw())
         }
 
         return when (node.typeId) {
@@ -904,6 +927,100 @@ class WorkflowEngine(
                 mergeIntoJson(input, mapOf("subWorkflowSuccess" to rec.success.toString(), "subWorkflowSteps" to rec.steps.size.toString())) to "main"
             }
 
+                        // ==================== v3.0.0 POWERHOUSE NODES ====================
+            "canvas_sticky_note" -> input to "main"
+
+            "ui_tap_xy" -> {
+                val x = eval("x", "540").toFloatOrNull() ?: 540f
+                val y = eval("y", "1200").toFloatOrNull() ?: 1200f
+                val ok = FlowAccessibilityService.instance?.tapXY(x, y) == true
+                mergeIntoJson(input, mapOf("tapped" to "$x,$y", "ok" to ok.toString())) to "main"
+            }
+            "ui_swipe_gesture" -> {
+                val x1 = eval("x1", "540").toFloatOrNull() ?: 540f
+                val y1 = eval("y1", "1600").toFloatOrNull() ?: 1600f
+                val x2 = eval("x2", "540").toFloatOrNull() ?: 540f
+                val y2 = eval("y2", "600").toFloatOrNull() ?: 600f
+                val dur = eval("durationMs", "320").toLongOrNull() ?: 320L
+                val ok = FlowAccessibilityService.instance?.swipeGesture(x1, y1, x2, y2, dur) == true
+                mergeIntoJson(input, mapOf("swiped" to ok.toString())) to "main"
+            }
+            "ui_type_text" -> {
+                val text = eval("text", "")
+                val ok = FlowAccessibilityService.instance?.typeTextIntoFocused(text) == true
+                mergeIntoJson(input, mapOf("typed" to text, "ok" to ok.toString())) to "main"
+            }
+            "ui_read_screen" -> {
+                val dump = FlowAccessibilityService.instance?.dumpScreenText() ?: ""
+                mergeIntoJson(input, mapOf(eval("outputKey", "screenText") to dump)) to "main"
+            }
+            "ui_wait_for_text" -> {
+                val target = eval("targetText", "")
+                val timeout = eval("timeoutMs", "5000").toLongOrNull()?.coerceIn(500L, 30_000L) ?: 5000L
+                val deadline = System.currentTimeMillis() + timeout
+                var found = false
+                while (System.currentTimeMillis() < deadline) {
+                    if (FlowAccessibilityService.instance?.hasTextOnScreen(target) == true) {
+                        found = true
+                        break
+                    }
+                    delay(350L)
+                }
+                mergeIntoJson(input, mapOf("foundText" to found.toString(), "targetText" to target)) to (if (found) "true" else "false")
+            }
+
+            "data_script_engine" -> {
+                val script = eval("script", "")
+                val outKey = eval("outputKey", "scriptOut")
+                val vars = mutableMapOf<String, String>()
+                var lastVal = ""
+                script.lines().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("//") }.forEach { line ->
+                    val body = if (line.startsWith("set ")) line.removePrefix("set ").trim() else line
+                    val eqIdx = body.indexOf('=')
+                    if (eqIdx > 0) {
+                        val varName = body.substring(0, eqIdx).trim()
+                        val rhs = body.substring(eqIdx + 1).trim()
+                        val evaluated = evalScriptExpr(rhs, vars)
+                        vars[varName] = evaluated
+                        lastVal = evaluated
+                    }
+                }
+                val extras = vars + (outKey to lastVal)
+                mergeIntoJson(input, extras) to "main"
+            }
+
+            "ai_agent_autonomous" -> {
+                val apiKey = eval("apiKey", "").ifBlank { vault.get("gemini") }
+                val model = eval("model", "gemini-2.5-flash")
+                val goal = eval("goal", "")
+                val allowed = eval("allowedTools", "device_info,weather,notify,clipboard,kv_set")
+                val outKey = eval("outputKey", "agentResult")
+
+                // Gather live tool context based on allowedTools so agent works reliably in 1-2 hops
+                val toolData = mutableMapOf<String, String>()
+                if (allowed.contains("device_info", true)) {
+                    toolData["device_info"] = readDeviceState().toString()
+                }
+                if (allowed.contains("weather", true)) {
+                    val w = runCatching { performHttp("GET", "https://api.open-meteo.com/v1/forecast?latitude=23.2599&longitude=77.4126&current_weather=true", "", "") }.getOrNull()
+                    if (w != null) toolData["weather"] = w.toString()
+                }
+
+                val summary = if (apiKey.isBlank()) {
+                    "Agent Tool Snapshot (add Gemini key in Credentials Vault for LLM reasoning): " + toolData.entries.joinToString(" | ") { "${it.key}=${it.value.take(90)}" }
+                } else {
+                    val prompt = "You are FlowNode Autonomous Mobile Agent. Goal: $goal\nLive Tool Outputs: $toolData\nRespond concisely in 1-2 clear sentences."
+                    val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
+                    val body = "{\"contents\":[{\"parts\":[{\"text\":\"${jsonEscape(prompt)}\"}]}]}"
+                    val resp = performHttp("POST", url, "Content-Type: application/json", body)
+                    ExpressionEvaluator.extractPath(resp, "candidates.0.content.parts.0.text")?.trim() ?: resp.toString()
+                }
+                if (allowed.contains("notify", true)) {
+                    postNotification("FlowNode AI Agent", summary)
+                }
+                mergeIntoJson(input, mapOf(outKey to summary, "toolsUsed" to toolData.keys.joinToString(","))) to "main"
+            }
+
             else -> mergeIntoJson(input, mapOf("executedNode" to node.typeId)) to "main"
         }
     }
@@ -1068,6 +1185,30 @@ class WorkflowEngine(
 
     private fun jsonEscape(s: String): String =
         s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\n", "")
+
+    private fun evalScriptExpr(expr: String, vars: Map<String, String>): String {
+        fun resolveArg(raw: String): String {
+            val t = raw.trim().removeSurrounding("\"").removeSurrounding("'")
+            return vars[t] ?: t
+        }
+        return when {
+            expr.startsWith("upper(") && expr.endsWith(")") -> resolveArg(expr.substring(6, expr.length - 1)).uppercase()
+            expr.startsWith("lower(") && expr.endsWith(")") -> resolveArg(expr.substring(6, expr.length - 1)).lowercase()
+            expr.startsWith("trim(") && expr.endsWith(")") -> resolveArg(expr.substring(5, expr.length - 1)).trim()
+            expr.startsWith("len(") && expr.endsWith(")") -> resolveArg(expr.substring(4, expr.length - 1)).length.toString()
+            expr.startsWith("add(") && expr.endsWith(")") -> {
+                val p = expr.substring(4, expr.length - 1).split(",")
+                val sum = p.sumOf { resolveArg(it).toDoubleOrNull() ?: 0.0 }
+                sum.toString()
+            }
+            expr.startsWith("mul(") && expr.endsWith(")") -> {
+                val p = expr.substring(4, expr.length - 1).split(",")
+                val prod = p.fold(1.0) { acc, s -> acc * (resolveArg(s).toDoubleOrNull() ?: 1.0) }
+                prod.toString()
+            }
+            else -> resolveArg(expr)
+        }
+    }
 
     private fun mergeIntoJson(base: JsonElement, extras: Map<String, String>): JsonObject {
         val map = mutableMapOf<String, JsonElement>()

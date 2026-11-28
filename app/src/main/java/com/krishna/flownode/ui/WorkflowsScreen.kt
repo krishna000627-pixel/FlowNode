@@ -28,6 +28,8 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.AlertDialog
@@ -65,6 +67,8 @@ fun WorkflowsScreen(state: MainUiState, vm: MainViewModel) {
     var showCreateDialog by remember { mutableStateOf(false) }
     var showJsonImportPage by remember { mutableStateOf(false) }
     var exportJsonPageContent by remember { mutableStateOf<String?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var activeOnly by remember { mutableStateOf(false) }
 
     val grantedCount = state.permissions.count { it.granted }
     val totalPerms = state.permissions.size
@@ -137,7 +141,35 @@ fun WorkflowsScreen(state: MainUiState, vm: MainViewModel) {
                     }
                 }
 
-                items(state.workflows, key = { it.id }) { wf ->
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            leadingIcon = { Icon(Icons.Rounded.Search, null, tint = FlowColors.TextSecondary, modifier = Modifier.size(18.dp)) },
+                            placeholder = { Text("Search workflows...", fontSize = 12.sp) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (activeOnly) FlowColors.SuccessGreen.copy(alpha = 0.2f) else FlowColors.SurfaceElevated)
+                                .border(1.dp, if (activeOnly) FlowColors.SuccessGreen else FlowColors.Border, RoundedCornerShape(12.dp))
+                                .clickable { activeOnly = !activeOnly }
+                                .padding(horizontal = 12.dp, vertical = 14.dp)
+                        ) {
+                            Text(if (activeOnly) "Active" else "All", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (activeOnly) FlowColors.SuccessGreen else FlowColors.TextSecondary)
+                        }
+                    }
+                }
+
+                val shownWfs = state.workflows.filter { wf ->
+                    (!activeOnly || wf.isActive) &&
+                        (searchQuery.isBlank() || wf.name.contains(searchQuery, true) || wf.description.contains(searchQuery, true))
+                }
+                items(shownWfs, key = { it.id }) { wf ->
                     WorkflowCard(
                         workflow = wf,
                         isRunning = state.isRunning,
@@ -146,6 +178,7 @@ fun WorkflowsScreen(state: MainUiState, vm: MainViewModel) {
                         onToggleActive = { vm.toggleWorkflowActive(wf.id) },
                         onDuplicate = { vm.duplicateWorkflow(wf) },
                         onExport = { exportJsonPageContent = vm.exportWorkflowJson(wf) },
+                        onPinHome = { vm.pinWorkflowToHome(wf) },
                         onDelete = { vm.deleteWorkflow(wf.id) }
                     )
                 }
@@ -217,6 +250,7 @@ private fun WorkflowCard(
     onToggleActive: () -> Unit,
     onDuplicate: () -> Unit,
     onExport: () -> Unit,
+    onPinHome: () -> Unit,
     onDelete: () -> Unit
 ) {
     Column(
@@ -265,6 +299,9 @@ private fun WorkflowCard(
                 }
                 IconButton(onClick = onDuplicate, modifier = Modifier.size(34.dp)) {
                     Icon(Icons.Rounded.ContentCopy, contentDescription = "Duplicate", tint = FlowColors.TextSecondary, modifier = Modifier.size(18.dp))
+                }
+                IconButton(onClick = onPinHome, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Rounded.PushPin, contentDescription = "Pin to Home", tint = FlowColors.TriggerAmber, modifier = Modifier.size(17.dp))
                 }
                 IconButton(onClick = onExport, modifier = Modifier.size(34.dp)) {
                     Icon(Icons.Rounded.Upload, contentDescription = "Export JSON", tint = FlowColors.TextSecondary, modifier = Modifier.size(18.dp))

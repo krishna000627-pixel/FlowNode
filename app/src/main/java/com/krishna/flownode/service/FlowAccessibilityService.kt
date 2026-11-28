@@ -1,7 +1,10 @@
 package com.krishna.flownode.service
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
 import android.os.Build
+import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.krishna.flownode.data.WorkflowRepository
@@ -65,17 +68,11 @@ class FlowAccessibilityService : AccessibilityService() {
 
     fun performGlobal(action: Int): Boolean = performGlobalAction(action)
 
-    fun lockDevice(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
-        } else false
-    }
+    fun lockDevice(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) else false
 
-    fun takeScreenshotAction(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
-        } else false
-    }
+    fun takeScreenshotAction(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT) else false
 
     fun clickByText(targetText: String): Boolean {
         val root = rootInActiveWindow ?: return false
@@ -83,13 +80,56 @@ class FlowAccessibilityService : AccessibilityService() {
         for (node in matches) {
             var cursor: AccessibilityNodeInfo? = node
             while (cursor != null) {
-                if (cursor.isClickable) {
-                    return cursor.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                }
+                if (cursor.isClickable) return cursor.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                 cursor = cursor.parent
             }
         }
         return false
+    }
+
+    fun tapXY(x: Float, y: Float): Boolean {
+        val path = Path().apply { moveTo(x, y) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 60L))
+            .build()
+        return dispatchGesture(gesture, null, null)
+    }
+
+    fun swipeGesture(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long = 320L): Boolean {
+        val path = Path().apply { moveTo(x1, y1); lineTo(x2, y2) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, durationMs.coerceIn(80L, 2000L)))
+            .build()
+        return dispatchGesture(gesture, null, null)
+    }
+
+    fun typeTextIntoFocused(text: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val target = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        }
+        return target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+    }
+
+    fun dumpScreenText(maxNodes: Int = 80): String {
+        val root = rootInActiveWindow ?: return ""
+        val out = mutableListOf<String>()
+        fun walk(node: AccessibilityNodeInfo?) {
+            if (node == null || out.size >= maxNodes) return
+            val t = node.text?.toString()?.trim()
+            val d = node.contentDescription?.toString()?.trim()
+            if (!t.isNullOrBlank()) out.add(t)
+            else if (!d.isNullOrBlank()) out.add(d)
+            for (i in 0 until node.childCount) walk(node.getChild(i))
+        }
+        walk(root)
+        return out.distinct().joinToString(" | ")
+    }
+
+    fun hasTextOnScreen(targetText: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        return !root.findAccessibilityNodeInfosByText(targetText).isNullOrEmpty()
     }
 
     companion object {

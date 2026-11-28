@@ -15,8 +15,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -56,6 +56,7 @@ import java.util.Locale
 
 @Composable
 fun ExecutionsScreen(state: MainUiState, vm: MainViewModel) {
+    var filterMode by remember { mutableStateOf(0) } // 0=All, 1=Passed, 2=Failed
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
             windowInsets = WindowInsets(0.dp),
@@ -75,12 +76,41 @@ fun ExecutionsScreen(state: MainUiState, vm: MainViewModel) {
                 Text("No workflow runs yet. Tap Run on any workflow!", color = FlowColors.TextSecondary)
             }
         } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(FlowColors.Surface)
+                    .border(1.dp, FlowColors.Border, RoundedCornerShape(12.dp))
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                listOf("All", "Passed", "Failed").forEachIndexed { idx, lbl ->
+                    val sel = filterMode == idx
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(if (sel) FlowColors.AccentCoral else androidx.compose.ui.graphics.Color.Transparent)
+                            .clickable { filterMode = idx }
+                            .padding(vertical = 7.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(lbl, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (sel) androidx.compose.ui.graphics.Color.White else FlowColors.TextSecondary)
+                    }
+                }
+            }
+
+            val shown = state.executions.filter { rec ->
+                when (filterMode) { 1 -> rec.success; 2 -> !rec.success; else -> true }
+            }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(state.executions, key = { it.id }) { record ->
+                items(shown, key = { it.id }) { record ->
                     ExecutionCard(record)
                 }
             }

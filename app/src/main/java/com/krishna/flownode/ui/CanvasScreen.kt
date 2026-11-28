@@ -2,6 +2,12 @@
 
 package com.krishna.flownode.ui
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,6 +51,9 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Redo
+import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Smartphone
@@ -123,6 +132,13 @@ fun CanvasScreen(state: MainUiState, vm: MainViewModel) {
 
     var showNodePicker by remember { mutableStateOf(false) }
     var showWfMenu by remember { mutableStateOf(false) }
+    var showMinimap by remember { mutableStateOf(true) }
+    val infiniteTransition = rememberInfiniteTransition(label = "wirePulse")
+    val pulseT by infiniteTransition.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart),
+        label = "pulseT"
+    )
     var selectedNodeId by remember { mutableStateOf<String?>(null) }
     var connectFromNodeId by remember { mutableStateOf<String?>(null) }
     var connectBranch by remember { mutableStateOf("main") }
@@ -251,6 +267,8 @@ fun CanvasScreen(state: MainUiState, vm: MainViewModel) {
             SmallToolbarIconChip(Icons.Rounded.AutoFixHigh, "Tidy") {
                 vm.autoArrangeActiveWorkflow()
             }
+            if (state.canUndo) SmallToolbarIconChip(Icons.Rounded.Undo, "") { vm.undo() }
+            if (state.canRedo) SmallToolbarIconChip(Icons.Rounded.Redo, "") { vm.redo() }
             SmallToolbarChip("Fit") { fitToScreen(workflow) }
             SmallToolbarChip("−") { zoom = (zoom - 0.12f).coerceAtLeast(0.40f) }
             SmallToolbarChip("+") { zoom = (zoom + 0.12f).coerceAtMost(1.6f) }
@@ -317,14 +335,14 @@ fun CanvasScreen(state: MainUiState, vm: MainViewModel) {
                     val obstacles = workflow.nodes
                         .filter { it.id != from.id && it.id != to.id }
                         .map { obs ->
-                            val ox = obs.x * density * zoom + panX
-                            val oy = obs.y * density * zoom + panY
-                            val pad = 12f * density * zoom
+                            val tileLeft = (obs.x + (NODE_BOX_W_DP - TILE_SIZE_DP) / 2f) * density * zoom + panX
+                            val tileTop = obs.y * density * zoom + panY
+                            val pad = 6f * density * zoom
                             Rect(
-                                left = ox - pad,
-                                top = oy - pad,
-                                right = ox + NODE_BOX_W_DP * density * zoom + pad,
-                                bottom = oy + NODE_BOX_H_DP * density * zoom + pad
+                                left = tileLeft - pad,
+                                top = tileTop - pad,
+                                right = tileLeft + TILE_SIZE_DP * density * zoom + pad,
+                                bottom = tileTop + TILE_SIZE_DP * density * zoom + pad
                             )
                         }
                     val wirePath = buildN8nBendPath(startPt, endPt, density * zoom, obstacles)
@@ -346,9 +364,14 @@ fun CanvasScreen(state: MainUiState, vm: MainViewModel) {
                             join = StrokeJoin.Round
                         )
                     )
-                    // Input arrow dot
+                    // Input arrow dot + animated pulse when running
                     drawCircle(color = edgeColor, radius = 4.2f * density * zoom, center = endPt)
                     drawCircle(color = FlowColors.CanvasBg, radius = 1.8f * density * zoom, center = endPt)
+                    if (state.isRunning) {
+                        val px = startPt.x + (endPt.x - startPt.x) * pulseT
+                        val py = startPt.y + (endPt.y - startPt.y) * pulseT
+                        drawCircle(color = FlowColors.AccentCoral, radius = 4.5f * density * zoom, center = Offset(px, py))
+                    }
                 }
             }
 
@@ -373,7 +396,7 @@ fun CanvasScreen(state: MainUiState, vm: MainViewModel) {
                         .width(NODE_BOX_W_DP.dp)
                         .height(NODE_BOX_H_DP.dp)
                         .pointerInput(node.id, zoom) {
-                            detectDragGestures(onDragEnd = { vm.resolveNodeOverlap(node.id) }) { change, dragAmount ->
+                            detectDragGestures(onDragEnd = { vm.commitWorkflowToDisk() }) { change, dragAmount ->
                                 change.consume()
                                 vm.moveNode(node.id, dragAmount.x / (density * zoom), dragAmount.y / (density * zoom))
                             }
@@ -391,6 +414,34 @@ fun CanvasScreen(state: MainUiState, vm: MainViewModel) {
                         connectBranch = if (node.typeId.startsWith("logic_if") || node.typeId.startsWith("constraint_") || node.typeId == "ai_prompt_guard") "true" else "main"
                     }
                 )
+            }
+
+            // Corner Minimap (tap to toggle)
+            if (showMinimap && workflow.nodes.size > 1) {
+                val minX = workflow.nodes.minOf { it.x }
+                val maxX = workflow.nodes.maxOf { it.x + NODE_BOX_W_DP }.coerceAtLeast(minX + 100f)
+                val minY = workflow.nodes.minOf { it.y }
+                val maxY = workflow.nodes.maxOf { it.y + NODE_BOX_H_DP }.coerceAtLeast(minY + 100f)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(14.dp)
+                        .width(104.dp)
+                        .height(64.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(FlowColors.Surface.copy(alpha = 0.88f))
+                        .border(1.dp, FlowColors.Border, RoundedCornerShape(10.dp))
+                        .clickable { showMinimap = false }
+                        .padding(6.dp)
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        workflow.nodes.forEach { n ->
+                            val nx = ((n.x - minX) / (maxX - minX)) * (size.width - 8f) + 4f
+                            val ny = ((n.y - minY) / (maxY - minY)) * (size.height - 8f) + 4f
+                            drawCircle(color = n.spec().category.accentColor(), radius = 4f, center = Offset(nx, ny))
+                        }
+                    }
+                }
             }
 
             // 3. Extended Coral "+ Add Node" Pill FAB
@@ -461,13 +512,17 @@ fun CanvasScreen(state: MainUiState, vm: MainViewModel) {
 
     val editingNode = workflow?.nodes?.firstOrNull { it.id == selectedNodeId }
     if (workflow != null && editingNode != null) {
+        val lastStepOut = state.lastRunRecord?.steps?.lastOrNull { it.nodeId == editingNode.id }?.outputJson
         NodeConfigSheet(
             node = editingNode,
             outgoingEdges = workflow.edges.filter { it.fromNodeId == editingNode.id },
             allNodes = workflow.nodes,
+            lastOutputJson = lastStepOut,
             onDismiss = { selectedNodeId = null },
             onSave = { updated -> vm.updateNode(updated); selectedNodeId = null },
             onDelete = { vm.deleteNode(editingNode.id); selectedNodeId = null },
+            onDuplicate = { vm.duplicateNode(editingNode.id); selectedNodeId = null },
+            onPinOutput = { jsonStr -> vm.pinNodeOutput(editingNode.id, jsonStr); selectedNodeId = null },
             onStartConnect = { branch -> connectFromNodeId = editingNode.id; connectBranch = branch; selectedNodeId = null },
             onDeleteEdge = { edgeId -> vm.deleteEdge(edgeId) },
             onOpenPermissions = { selectedNodeId = null; vm.selectTab(MainTab.SETTINGS) }
@@ -551,8 +606,8 @@ private fun buildN8nBendPath(start: Offset, end: Offset, scale: Float, obstacles
     val spanMaxX = maxOf(start.x, end.x) + stub
     val inCorridor = obstacles.filter { it.right >= spanMinX && it.left <= spanMaxX }
 
-    val topLaneY = (inCorridor.minOfOrNull { it.top } ?: min(start.y, end.y)) - 26f * scale
-    val bottomLaneY = (inCorridor.maxOfOrNull { it.bottom } ?: maxOf(start.y, end.y)) + 26f * scale
+    val topLaneY = (inCorridor.minOfOrNull { it.top } ?: min(start.y, end.y)) - 14f * scale
+    val bottomLaneY = (inCorridor.maxOfOrNull { it.bottom } ?: maxOf(start.y, end.y)) + 14f * scale
     val costTop = abs(start.y - topLaneY) + abs(end.y - topLaneY)
     val costBottom = abs(start.y - bottomLaneY) + abs(end.y - bottomLaneY)
     val detourY = if (costTop <= costBottom) topLaneY else bottomLaneY
@@ -616,6 +671,21 @@ private fun N8nNodeTile(
     onStartConnect: () -> Unit
 ) {
     val spec = node.spec()
+    if (node.typeId == "canvas_sticky_note") {
+        Column(
+            modifier = modifier
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFF332A14))
+                .border(1.5.dp, FlowColors.TriggerAmber.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
+                .clickable { onTap() }
+                .padding(10.dp)
+        ) {
+            Text(node.name, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = FlowColors.TriggerAmber, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(4.dp))
+            Text(node.params["note"].orEmpty(), fontSize = 10.sp, color = FlowColors.TextPrimary, maxLines = 5, overflow = TextOverflow.Ellipsis)
+        }
+        return
+    }
     val isTrigger = spec.category == NodeCategory.TRIGGER
     val accent = spec.category.accentColor()
     val tileShape = if (isTrigger) {
@@ -670,6 +740,12 @@ private fun N8nNodeTile(
                     )
                 }
 
+                if (!node.pinnedOutputJson.isNullOrBlank()) {
+                    Icon(
+                        Icons.Rounded.PushPin, null, tint = FlowColors.TriggerAmber,
+                        modifier = Modifier.align(Alignment.TopStart).padding(5.dp).size(13.dp)
+                    )
+                }
                 // Corner Execution Status Badge
                 when (status) {
                     NodeRunStatus.SUCCESS -> Icon(

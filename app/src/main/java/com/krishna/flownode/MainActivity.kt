@@ -13,6 +13,8 @@ import com.krishna.flownode.data.WorkflowRepository
 import com.krishna.flownode.engine.WorkflowEngine
 import com.krishna.flownode.permissions.PermissionManager
 import com.krishna.flownode.service.FlowNotificationListenerService
+import com.krishna.flownode.util.ShortcutHelper
+import android.widget.Toast
 import com.krishna.flownode.ui.FlowNodeRoot
 import com.krishna.flownode.ui.theme.FlowNodeTheme
 import kotlinx.coroutines.CoroutineScope
@@ -25,6 +27,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleShortcutIntent(intent)
         handleNfcIntent(intent)
         setContent {
             FlowNodeTheme {
@@ -42,7 +45,22 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        handleShortcutIntent(intent)
+        handleShortcutIntent(intent)
         handleNfcIntent(intent)
+    }
+
+    private fun handleShortcutIntent(intent: Intent?) {
+        val wfId = intent?.getStringExtra(ShortcutHelper.EXTRA_RUN_WORKFLOW_ID) ?: return
+        intent.removeExtra(ShortcutHelper.EXTRA_RUN_WORKFLOW_ID)
+        CoroutineScope(Dispatchers.IO).launch {
+            val repo = WorkflowRepository(applicationContext)
+            val wf = repo.loadWorkflows().firstOrNull { it.id == wfId } ?: return@launch
+            CoroutineScope(Dispatchers.Main).launch {
+                Toast.makeText(applicationContext, "Running ${wf.name}...", Toast.LENGTH_SHORT).show()
+            }
+            WorkflowEngine(applicationContext, repo).execute(wf, triggerSource = "Home Shortcut")
+        }
     }
 
     private fun handleNfcIntent(intent: Intent?) {

@@ -192,7 +192,6 @@ Schema:
                                 .background(if (selected) FlowColors.AccentCoral else Color.Transparent)
                                 .clickable {
                                     activeMode = idx
-                                    if (idx == 2 && text.isBlank()) text = sampleTriggerJson
                                 }
                                 .padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center

@@ -13,7 +13,11 @@ object StarterTemplates {
         cryptoPriceAlert(),
         batteryNightGuardian(),
         webhookClipboardRelay(),
-        weatherAndHashPipeline()
+        weatherAndHashPipeline(),
+        upiPaymentSoundbox(),
+        autonomousAiAgentDemo(),
+        btcDrawerQuickLaunch(),
+        nightRoutineDnd()
     ).map { WorkflowLayoutEngine.autoArrange(it) }
 
     private fun whatsappAiResponder(): Workflow {
@@ -153,6 +157,92 @@ object StarterTemplates {
                 WorkflowEdge("whe1", n1.id, n2.id, "main"),
                 WorkflowEdge("whe2", n2.id, n3.id, "main"),
                 WorkflowEdge("whe3", n3.id, n4.id, "main")
+            )
+        )
+    }
+
+    private fun upiPaymentSoundbox(): Workflow {
+        val n1 = WorkflowNode("upi_1", "trigger_notification", "UPI Payment Alert", 40f, 220f,
+            mapOf("packageFilter" to "", "titleContains" to "", "textContains" to "received"))
+        val n2 = WorkflowNode("upi_2", "dev_tts_speak", "Announce Payment", 250f, 150f,
+            mapOf("text" to "Payment received! {{ \$json.text }}"))
+        val n3 = WorkflowNode("upi_3", "file_read_write", "Log to Ledger", 250f, 300f,
+            mapOf("operation" to "append", "path" to "upi_ledger.txt", "content" to "{{ \$now }} | {{ \$json.sender }} | {{ \$json.text }}"))
+        return Workflow(
+            id = "wf_upi_soundbox",
+            name = "UPI Payment Soundbox",
+            description = "Speaks incoming GPay/PhonePe/Paytm payment alerts aloud and appends every receipt to a local ledger file.",
+            nodes = listOf(n1, n2, n3),
+            edges = listOf(
+                WorkflowEdge("upie1", n1.id, n2.id, "main"),
+                WorkflowEdge("upie2", n1.id, n3.id, "main")
+            )
+        )
+    }
+
+    private fun autonomousAiAgentDemo(): Workflow {
+        val n1 = WorkflowNode("ag_1", "trigger_manual", "Start Agent", 40f, 220f,
+            mapOf("payload" to "{\"goal\": \"Check battery and Bhopal weather, then notify me\"}"))
+        val n2 = WorkflowNode("ag_2", "ai_agent_autonomous", "Autonomous AI Agent", 250f, 220f,
+            mapOf(
+                "apiKey" to "{{ \$cred.gemini }}",
+                "model" to "gemini-2.5-flash",
+                "goal" to "{{ \$json.goal }}",
+                "allowedTools" to "device_info,weather,notify,clipboard,kv_set",
+                "outputKey" to "agentResult"
+            ))
+        val n3 = WorkflowNode("ag_3", "dev_notification", "Agent Summary", 460f, 220f,
+            mapOf("title" to "AI Agent Finished", "message" to "{{ \$json.agentResult }}"))
+        return Workflow(
+            id = "wf_ai_agent",
+            name = "Autonomous AI Agent",
+            description = "Tool-calling AI agent that reads live device telemetry & weather, then sends a smart summary notification.",
+            nodes = listOf(n1, n2, n3),
+            edges = listOf(
+                WorkflowEdge("age1", n1.id, n2.id, "main"),
+                WorkflowEdge("age2", n2.id, n3.id, "main")
+            )
+        )
+    }
+
+    private fun btcDrawerQuickLaunch(): Workflow {
+        val n1 = WorkflowNode("bd_1", "trigger_manual", "Tap to Run", 40f, 220f, mapOf("payload" to "{}"))
+        val n2 = WorkflowNode("bd_2", "net_http_request", "Coinbase BTC", 250f, 220f,
+            mapOf("method" to "GET", "url" to "https://api.coinbase.com/v2/prices/BTC-USD/spot", "headers" to "Accept: application/json", "body" to ""))
+        val n3 = WorkflowNode("bd_3", "data_json_extract", "Extract USD", 460f, 220f,
+            mapOf("sourcePath" to "data.amount", "outputKey" to "btcUsd"))
+        val n4 = WorkflowNode("bd_4", "dev_notification", "Post BTC Price", 670f, 220f,
+            mapOf("title" to "Bitcoin Live Price", "message" to "BTC: \${{ \$json.btcUsd }} USD"))
+        val n5 = WorkflowNode("bd_5", "ui_notifications_shade", "Slide Drawer", 880f, 220f,
+            mapOf("panel" to "notifications"))
+        return Workflow(
+            id = "wf_btc_drawer_v3",
+            name = "BTC Price + Slide Drawer",
+            description = "Fetches live BTC price from Coinbase (zero 429 rate limits), posts notification, and pulls down the shade.",
+            nodes = listOf(n1, n2, n3, n4, n5),
+            edges = listOf(
+                WorkflowEdge("bde1", n1.id, n2.id, "main"),
+                WorkflowEdge("bde2", n2.id, n3.id, "main"),
+                WorkflowEdge("bde3", n3.id, n4.id, "main"),
+                WorkflowEdge("bde4", n4.id, n5.id, "main")
+            )
+        )
+    }
+
+    private fun nightRoutineDnd(): Workflow {
+        val n1 = WorkflowNode("nr_1", "trigger_manual", "Sleep Mode", 40f, 220f, mapOf("payload" to "{}"))
+        val n2 = WorkflowNode("nr_2", "dev_dnd_mode", "Priority DND", 250f, 140f, mapOf("mode" to "priority"))
+        val n3 = WorkflowNode("nr_3", "dev_brightness", "Dim Screen", 250f, 300f, mapOf("mode" to "manual", "level" to "25"))
+        val n4 = WorkflowNode("nr_4", "dev_toast", "Confirm Night", 460f, 220f, mapOf("text" to "Night Mode Activated"))
+        return Workflow(
+            id = "wf_night_routine",
+            name = "1-Tap Night Routine",
+            description = "Switches Do Not Disturb to Priority, dims screen brightness to 25, and confirms with a toast.",
+            nodes = listOf(n1, n2, n3, n4),
+            edges = listOf(
+                WorkflowEdge("nre1", n1.id, n2.id, "main"),
+                WorkflowEdge("nre2", n1.id, n3.id, "main"),
+                WorkflowEdge("nre3", n2.id, n4.id, "main")
             )
         )
     }

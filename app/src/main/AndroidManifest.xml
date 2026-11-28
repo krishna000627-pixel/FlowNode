@@ -82,6 +82,11 @@
                 android:value="User-configured local device automation triggers (shake, connectivity, clipboard, file watcher, geofence)" />
         </service>
 
+        <!-- Floating Quick-Launch Overlay Pill -->
+        <service
+            android:name=".service.FlowOverlayService"
+            android:exported="false" />
+
         <!-- Native Quick Settings Tile Trigger -->
         <service
             android:name=".service.FlowQuickTileService"

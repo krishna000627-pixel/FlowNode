@@ -78,7 +78,19 @@ class WorkflowRepository(private val context: Context) {
         if (executionsFile.exists()) executionsFile.delete()
     }
 
-    fun exportWorkflowJson(workflow: Workflow): String = json.encodeToString(workflow)
+    fun exportWorkflowJson(workflow: Workflow, redactSecrets: Boolean = true): String {
+        val safe = if (!redactSecrets) workflow else workflow.copy(
+            nodes = workflow.nodes.map { n ->
+                n.copy(
+                    params = n.params.mapValues { (k, v) ->
+                        val isSecretKey = k.contains("key", true) || k.contains("token", true) || k.contains("secret", true)
+                        if (isSecretKey && v.isNotBlank() && !v.contains("\$cred.")) "{{ \$cred.${k.lowercase()} }}" else v
+                    }
+                )
+            }
+        )
+        return json.encodeToString(safe)
+    }
 
     fun importWorkflowJson(raw: String): Result<Workflow> = runCatching {
         val parsed = json.decodeFromString<Workflow>(raw.trim())

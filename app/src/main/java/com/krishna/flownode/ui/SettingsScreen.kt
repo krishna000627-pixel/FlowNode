@@ -53,6 +53,8 @@ import com.krishna.flownode.ui.theme.FlowColors
 fun SettingsScreen(state: MainUiState, vm: MainViewModel) {
     val context = LocalContext.current
     var portText by remember(state.webhookPort) { mutableStateOf(state.webhookPort.toString()) }
+    var credName by remember { mutableStateOf("") }
+    var credVal by remember { mutableStateOf("") }
 
     val multiPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -208,6 +210,104 @@ fun SettingsScreen(state: MainUiState, vm: MainViewModel) {
                 }
             }
 
+            // Floating Quick-Launch Edge Overlay Card
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(FlowColors.Surface)
+                    .border(1.dp, FlowColors.Border, RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text("Floating Edge Quick-Launcher", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FlowColors.TextPrimary)
+                        Text(
+                            if (state.overlayRunning) "Active · Tap the ⚡ Flow pill from any app" else "Stopped · Run workflows over any app",
+                            fontSize = 11.sp,
+                            color = if (state.overlayRunning) FlowColors.SuccessGreen else FlowColors.TextSecondary
+                        )
+                    }
+                    FlowToggle(checked = state.overlayRunning, onCheckedChange = { vm.toggleOverlayBubble() })
+                }
+            }
+
+            // Encrypted Credentials Vault Card
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(FlowColors.Surface)
+                    .border(1.dp, FlowColors.Border, RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Credentials Vault ({{ \$cred.name }})", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FlowColors.TextPrimary)
+                Text("Keys saved here stay out of exported JSON. Reference as {{ \$cred.gemini }}", fontSize = 11.sp, color = FlowColors.TextSecondary)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(value = credName, onValueChange = { credName = it }, label = { Text("Name (e.g. gemini)") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = credVal, onValueChange = { credVal = it }, label = { Text("Secret Key") }, singleLine = true, modifier = Modifier.weight(1.2f))
+                }
+                Button(
+                    onClick = {
+                        vm.saveCredential(credName, credVal)
+                        credName = ""; credVal = ""
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = FlowColors.AccentCoral),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Save to Vault", color = Color.White, fontWeight = FontWeight.Bold) }
+
+                state.credentialsMasked.forEach { (k, masked) ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(FlowColors.SurfaceElevated).padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("$k = $masked", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = FlowColors.DataEmerald)
+                        Text("Remove", fontSize = 11.sp, color = FlowColors.ErrorRed, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { vm.deleteCredential(k) })
+                    }
+                }
+            }
+
+            // 1-Tap Subsystem Self-Tester Card
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(FlowColors.Surface)
+                    .border(1.dp, FlowColors.Border, RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Subsystem Self-Tester", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FlowColors.TextPrimary)
+                        Text("Verifies Network, Listeners, RPA, Overlay, Torch & Storage", fontSize = 11.sp, color = FlowColors.TextSecondary)
+                    }
+                    Button(
+                        onClick = { vm.runSelfTest() },
+                        enabled = !state.isSelfTesting,
+                        colors = ButtonDefaults.buttonColors(containerColor = FlowColors.DeviceCyan),
+                        shape = RoundedCornerShape(10.dp)
+                    ) { Text(if (state.isSelfTesting) "Testing..." else "Run Test", fontSize = 11.sp, color = Color.Black, fontWeight = FontWeight.Bold) }
+                }
+                state.selfTestResults.forEach { chk ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(FlowColors.SurfaceElevated).padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(chk.name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = FlowColors.TextPrimary)
+                            Text(chk.detail, fontSize = 10.sp, color = FlowColors.TextSecondary)
+                        }
+                        Text(if (chk.passed) "PASS" else "FAIL", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (chk.passed) FlowColors.SuccessGreen else FlowColors.ErrorRed)
+                    }
+                }
+            }
+
             // 2. Webhook Server Card
             Column(
                 modifier = Modifier
@@ -222,7 +322,7 @@ fun SettingsScreen(state: MainUiState, vm: MainViewModel) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text("On-Device Webhook Server", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FlowColors.TextPrimary)
                         Text(
-                            if (state.webhookRunning) "Listening on http://127.0.0.1:${state.webhookPort}" else "Stopped",
+                            if (state.webhookRunning) "LAN Console: http://${state.lanIp}:${state.webhookPort}" else "Stopped",
                             fontSize = 12.sp,
                             color = if (state.webhookRunning) FlowColors.SuccessGreen else FlowColors.TextSecondary
                         )
@@ -299,7 +399,7 @@ fun SettingsScreen(state: MainUiState, vm: MainViewModel) {
             }
 
             Spacer(Modifier.height(8.dp))
-            Text("FlowNode v2.4.1 · com.krishna.flownode · 110 Non-Root Nodes · App Hub Ready", fontSize = 11.sp, color = FlowColors.TextSecondary)
+            Text("FlowNode v3.0.0 · com.krishna.flownode · 110 Non-Root Nodes · App Hub Ready", fontSize = 11.sp, color = FlowColors.TextSecondary)
         }
     }
 }

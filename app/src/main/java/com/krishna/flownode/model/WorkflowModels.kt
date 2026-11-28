@@ -39,7 +39,8 @@ data class WorkflowNode(
     val name: String,
     val x: Float = 120f,
     val y: Float = 220f,
-    val params: Map<String, String> = emptyMap()
+    val params: Map<String, String> = emptyMap(),
+    val pinnedOutputJson: String? = null
 ) {
     fun spec(): NodeSpec = NodeCatalog.byId(typeId)
 }
@@ -60,6 +61,7 @@ data class Workflow(
     val isActive: Boolean = false,
     val nodes: List<WorkflowNode> = emptyList(),
     val edges: List<WorkflowEdge> = emptyList(),
+    val cooldownSeconds: Int = 0,
     val updatedAt: Long = System.currentTimeMillis()
 )
 
