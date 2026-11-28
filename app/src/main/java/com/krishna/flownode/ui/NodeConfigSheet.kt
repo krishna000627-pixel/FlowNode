@@ -96,7 +96,7 @@ fun NodeConfigSheet(
 
             OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Node Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
-            Text("Expressions: {{ \$json.key }}, {{ \$node["Name"].key }}, {{ \$now }}, {{ \$battery }}", fontSize = 11.sp, color = FlowColors.TextSecondary)
+            Text("Expressions: {{ \$json.key }}, {{ \$node['Name'].key }}, {{ \$now }}, {{ \$battery }}", fontSize = 11.sp, color = FlowColors.TextSecondary)
 
             paramMap.keys.toList().forEach { key ->
                 val value = paramMap[key] ?: ""

@@ -280,8 +280,8 @@ fun CanvasScreen(state: MainUiState, vm: MainViewModel) {
         )
     }
 
-    val editingNode = workflow.nodes.firstOrNull { it.id == selectedNodeId }
-    if (editingNode != null) {
+    val editingNode = workflow?.nodes?.firstOrNull { it.id == selectedNodeId }
+    if (workflow != null && editingNode != null) {
         NodeConfigSheet(
             node = editingNode,
             outgoingEdges = workflow.edges.filter { it.fromNodeId == editingNode.id },
