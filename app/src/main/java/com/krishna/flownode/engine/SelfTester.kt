@@ -53,7 +53,7 @@ object SelfTester {
         // 6. Camera Torch Hardware
         val camOk = runCatching {
             val cm = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager
-            !cm?.cameraIdList.isNullOrEmpty()
+            cm?.cameraIdList?.isNotEmpty() == true
         }.getOrDefault(false)
         results.add(DiagnosticCheck("Torch / Camera2", camOk, if (camOk) "Camera flash hardware detected" else "Unavailable"))
 
