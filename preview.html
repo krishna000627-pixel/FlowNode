@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FlowNode v1.0.0 — Unified Non-Root Mobile Preview</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { background: #07080c; color: #f3f4f6; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+  .phone { width: 390px; height: 810px; background: #0E1015; border: 2px solid #2C3245; border-radius: 36px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 24px 60px rgba(0,0,0,0.65); }
+  .topbar { background: #161922; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #2C3245; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #FF6D5A; }
+  .title { font-size: 16px; font-weight: 700; }
+  .sub { font-size: 11px; color: #9CA3AF; }
+  .run-btn { background: #FF6D5A; color: #fff; border: none; border-radius: 10px; padding: 7px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .screen { flex: 1; position: relative; overflow: hidden; display: none; }
+  .screen.active { display: flex; flex-direction: column; }
+  .canvas-area { flex: 1; position: relative; background-color: #0E1015; background-image: radial-gradient(#252A38 1.5px, transparent 1.5px); background-size: 24px 24px; overflow: hidden; }
+  svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .node { position: absolute; width: 162px; background: #1E2230; border: 1.5px solid #2C3245; border-radius: 12px; padding: 9px 10px 9px 14px; cursor: grab; user-select: none; }
+  .node .strip { position: absolute; left: 0; top: 0; bottom: 0; width: 5px; border-radius: 12px 0 0 12px; }
+  .node .cat { font-size: 8.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+  .node .name { font-size: 12px; font-weight: 600; margin-top: 3px; color: #F3F4F6; }
+  .node .type { font-size: 10px; color: #9CA3AF; margin-top: 2px; }
+  .node.running { border-color: #F59E0B; box-shadow: 0 0 14px rgba(245,158,11,0.35); }
+  .node.success { border-color: #10B981; box-shadow: 0 0 14px rgba(16,185,129,0.28); }
+  .output-bar { background: #161922; border-top: 1px solid #2C3245; padding: 10px 14px; font-size: 11px; }
+  .output-bar .status { font-weight: 600; color: #10B981; }
+  .output-bar .json { font-family: monospace; color: #9CA3AF; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list-pad { padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  .card { background: #161922; border: 1px solid #2C3245; border-radius: 14px; padding: 12px; cursor: pointer; }
+  .card h3 { font-size: 13.5px; font-weight: 600; }
+  .card p { font-size: 11.5px; color: #9CA3AF; margin-top: 3px; line-height: 1.4; }
+  .perm-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: #1E2230; border-radius: 10px; margin-top: 6px; font-size: 12px; }
+  .ok { color: #10B981; font-weight: 700; font-size: 11px; }
+  .nav { background: #161922; border-top: 1px solid #2C3245; display: grid; grid-template-columns: repeat(4, 1fr); padding: 8px 4px; }
+  .nav button { background: none; border: none; color: #9CA3AF; font-size: 11px; font-weight: 600; padding: 6px; cursor: pointer; border-radius: 10px; }
+  .nav button.active { color: #FF6D5A; background: rgba(255,109,90,0.12); }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="topbar">
+    <div class="brand">
+      <div class="dot"></div>
+      <div>
+        <div class="title">FlowNode v1.0.0</div>
+        <div class="sub">110 Non-Root Nodes · n8n + Tasker + MacroDroid</div>
+      </div>
+    </div>
+    <button class="run-btn" onclick="simulateRun()">▶ Run</button>
+  </div>
+
+  <div class="screen active" id="tab-canvas">
+    <div class="canvas-area" id="canvas"><svg class="wires" id="wires"></svg></div>
+    <div class="output-bar">
+      <div class="status" id="run-status">WhatsApp AI Auto-Responder · Tap ▶ Run</div>
+      <div class="json" id="run-json">{"sender":"Mom","text":"Reached home?","aiReply":"Yes, just reached safely!","directReplySent":"true"}</div>
+    </div>
+  </div>
+
+  <div class="screen" id="tab-workflows">
+    <div class="list-pad">
+      <div class="card" onclick="switchTab('canvas')"><h3>WhatsApp AI Auto-Responder</h3><p>Notification Listener → Block OTP Guardrail → Gemini AI → Direct Reply (100% Non-Root)</p></div>
+      <div class="card" onclick="switchTab('canvas')"><h3>SMS Remote Phone Control</h3><p>SMS '#find' → Max Alarm + Flashlight Torch + Auto Battery/Network SMS Reply</p></div>
+      <div class="card" onclick="switchTab('canvas')"><h3>Crypto Price Alert</h3><p>Manual → HTTP Request (CoinGecko) → JSON Extract → Android Notification</p></div>
+      <div class="card" onclick="switchTab('canvas')"><h3>Device Health Monitor</h3><p>Device Info → Battery Constraint → KV Store → Health Report</p></div>
+      <div class="card" onclick="switchTab('canvas')"><h3>Webhook to Clipboard</h3><p>Local HTTP :8787 → Set Fields → Copy Clipboard + Toast</p></div>
+      <div class="card" onclick="switchTab('canvas')"><h3>Weather + Crypto Pipeline</h3><p>Open-Meteo Weather → SHA-256 Digest → Notification</p></div>
+    </div>
+  </div>
+
+  <div class="screen" id="tab-executions">
+    <div class="list-pad">
+      <div class="card">
+        <h3 style="color:#10B981">✓ WhatsApp AI Auto-Responder</h3>
+        <p>Notification (com.whatsapp) · 418ms · 4 steps</p>
+        <p style="font-family:monospace;color:#06B6D4;margin-top:6px">{"directReplySent":"true","replyText":"Hey! In class right now, will call you at 5 PM."}</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="screen" id="tab-settings">
+    <div class="list-pad">
+      <div class="card">
+        <h3>Non-Root Permission Hub (17 Permissions)</h3>
+        <p>Zero root / Zero ADB — direct Settings intents for every Android capability:</p>
+        <div class="perm-row"><span>Notification Listener (WhatsApp Reply)</span><span class="ok">Special</span></div>
+        <div class="perm-row"><span>Accessibility Service (UI / Lock / App)</span><span class="ok">Special</span></div>
+        <div class="perm-row"><span>Ignore Battery Optimization</span><span class="ok">Special</span></div>
+        <div class="perm-row"><span>Modify System Settings &amp; DND</span><span class="ok">Special</span></div>
+        <div class="perm-row"><span>Overlay, Usage, All Files, Exact Alarm</span><span class="ok">Special</span></div>
+        <div class="perm-row"><span>SMS, Location, Camera, Phone, BT, Contacts</span><span class="ok">Runtime</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="nav">
+    <button onclick="switchTab('workflows')" id="nav-workflows">Workflows</button>
+    <button class="active" onclick="switchTab('canvas')" id="nav-canvas">Canvas</button>
+    <button onclick="switchTab('executions')" id="nav-executions">Executions</button>
+    <button onclick="switchTab('settings')" id="nav-settings">Settings</button>
+  </div>
+</div>
+
+<script>
+const nodes = [
+  { id: 'n1', cat: 'UNIFIED · TRIGGER', color: '#F59E0B', name: 'WhatsApp Incoming', type: 'Notification Listener', x: 22, y: 40 },
+  { id: 'n2', cat: 'N8N · GUARDRAIL', color: '#EC4899', name: 'Block OTP / Bank', type: 'AI Prompt Guard', x: 204, y: 155 },
+  { id: 'n3', cat: 'N8N · AI', color: '#EC4899', name: 'Gemini Smart Reply', type: 'Gemini AI Prompt', x: 22, y: 290 },
+  { id: 'n4', cat: 'UNIFIED · ACTION', color: '#EC4899', name: 'Direct Reply WA', type: 'RemoteInput Reply', x: 204, y: 425 }
+];
+const edges = [['n1','n2','#9CA3AF'],['n2','n3','#10B981'],['n3','n4','#9CA3AF']];
+const canvas = document.getElementById('canvas'), wiresSvg = document.getElementById('wires');
+
+function render() {
+  document.querySelectorAll('.node').forEach(el => el.remove());
+  nodes.forEach(n => {
+    const el = document.createElement('div');
+    el.className = 'node'; el.id = 'el-' + n.id;
+    el.style.left = n.x + 'px'; el.style.top = n.y + 'px';
+    el.innerHTML = `<div class="strip" style="background:${n.color}"></div><div class="cat" style="color:${n.color}">${n.cat}</div><div class="name">${n.name}</div><div class="type">${n.type}</div>`;
+    let drag = false, sx=0, sy=0, ox=0, oy=0;
+    el.addEventListener('pointerdown', e => { drag=true; sx=e.clientX; sy=e.clientY; ox=n.x; oy=n.y; el.setPointerCapture(e.pointerId); });
+    el.addEventListener('pointermove', e => { if(!drag) return; n.x=Math.max(8,Math.min(218,ox+(e.clientX-sx))); n.y=Math.max(8,Math.min(540,oy+(e.clientY-sy))); el.style.left=n.x+'px'; el.style.top=n.y+'px'; drawWires(); });
+    el.addEventListener('pointerup', () => drag=false);
+    canvas.appendChild(el);
+  });
+  drawWires();
+}
+function drawWires() {
+  wiresSvg.innerHTML = '';
+  edges.forEach(([a,b,col]) => {
+    const na = nodes.find(x=>x.id===a), nb = nodes.find(x=>x.id===b);
+    const x1=na.x+81, y1=na.y+68, x2=nb.x+81, y2=nb.y, cy=(y1+y2)/2;
+    const p = document.createElementNS('http://www.w3.org/2000/svg','path');
+    p.setAttribute('d', `M ${x1} ${y1} C ${x1} ${cy}, ${x2} ${cy}, ${x2} ${y2}`);
+    p.setAttribute('stroke', col); p.setAttribute('stroke-width', '2.5'); p.setAttribute('fill', 'none');
+    wiresSvg.appendChild(p);
+  });
+}
+function switchTab(tab) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  document.getElementById('nav-' + tab).classList.add('active');
+}
+async function simulateRun() {
+  switchTab('canvas');
+  document.querySelectorAll('.node').forEach(el => el.classList.remove('running','success'));
+  document.getElementById('run-status').textContent = 'Running WhatsApp AI Auto-Responder...';
+  for (const n of nodes) {
+    const el = document.getElementById('el-'+n.id);
+    el.classList.add('running'); await new Promise(r=>setTimeout(r,260));
+    el.classList.remove('running'); el.classList.add('success');
+  }
+  document.getElementById('run-status').textContent = 'Run Passed · 412ms (4 steps)';
+}
+render();
+</script>
+</body>
+</html>

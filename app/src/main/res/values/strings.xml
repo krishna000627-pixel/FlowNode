@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">FlowNode</string>
+    <string name="accessibility_service_description">Enables FlowNode non-root UI automation: Home, Back, Recents, Lock Screen, Screenshot, Click-by-Text, and Foreground App triggers.</string>
+</resources>
