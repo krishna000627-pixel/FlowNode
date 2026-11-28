@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.krishna.flownode.permissions.PermissionManager
+import com.krishna.flownode.service.FlowNotificationListenerService
 import com.krishna.flownode.ui.components.FlowToggle
 import com.krishna.flownode.ui.theme.FlowColors
 
@@ -104,6 +105,39 @@ fun SettingsScreen(state: MainUiState, vm: MainViewModel) {
                     fontSize = 11.sp,
                     color = FlowColors.DeviceCyan
                 )
+            }
+
+            // Live Trigger Diagnostics Card
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(FlowColors.Surface)
+                    .border(1.dp, FlowColors.Border, RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val bound = FlowNotificationListenerService.instance != null
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Live Trigger Diagnostics", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FlowColors.TextPrimary)
+                        Text(
+                            text = if (bound) "Notification Listener: CONNECTED" else "Notification Listener: NOT BOUND (tap Rebind)",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (bound) FlowColors.SuccessGreen else FlowColors.ErrorRed
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            FlowNotificationListenerService.requestRebindSafe(context)
+                            vm.refreshPermissions()
+                        },
+                        shape = RoundedCornerShape(10.dp)
+                    ) { Text("Rebind", fontSize = 11.sp, color = FlowColors.AccentCoral, fontWeight = FontWeight.Bold) }
+                }
+                Text("Last Captured: ${FlowNotificationListenerService.lastCaptured}", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = FlowColors.DeviceCyan)
+                Text("Status: ${FlowNotificationListenerService.lastStatus}", fontSize = 11.sp, color = FlowColors.TextSecondary)
             }
 
             // 1. Non-Root Permission Hub — automatically hidden once all 17/17 are granted!
@@ -265,7 +299,7 @@ fun SettingsScreen(state: MainUiState, vm: MainViewModel) {
             }
 
             Spacer(Modifier.height(8.dp))
-            Text("FlowNode v2.2.2 · com.krishna.flownode · 110 Non-Root Nodes · App Hub Ready", fontSize = 11.sp, color = FlowColors.TextSecondary)
+            Text("FlowNode v2.3.0 · com.krishna.flownode · 110 Non-Root Nodes · App Hub Ready", fontSize = 11.sp, color = FlowColors.TextSecondary)
         }
     }
 }

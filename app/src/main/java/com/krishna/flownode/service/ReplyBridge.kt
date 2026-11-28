@@ -12,7 +12,8 @@ data class ReplyHandle(
     val packageName: String,
     val sender: String,
     val pendingIntent: PendingIntent,
-    val remoteInput: RemoteInput,
+    val remoteInputs: Array<RemoteInput>,
+    val primaryInput: RemoteInput,
     val timestamp: Long = System.currentTimeMillis()
 )
 
@@ -21,24 +22,27 @@ object ReplyBridge {
 
     fun put(handle: ReplyHandle) {
         handles[handle.key] = handle
-        // Keep map bounded
         if (handles.size > 40) {
             val oldest = handles.values.minByOrNull { it.timestamp }?.key
             if (oldest != null) handles.remove(oldest)
         }
     }
 
-    fun sendDirectReply(context: Context, key: String, replyText: String): Boolean {
-        val handle = handles[key] ?: return false
-        if (replyText.isBlank()) return false
+    fun sendDirectReply(context: Context, key: String, replyText: String): Pair<Boolean, String> {
+        val handle = handles[key] ?: return false to "No reply handle found (enable Notification Listener or ensure notification has Reply action)"
+        if (replyText.isBlank()) return false to "Reply text is empty"
         return runCatching {
-            val fillIn = Intent()
-            val bundle = Bundle().apply {
-                putCharSequence(handle.remoteInput.resultKey, replyText)
+            val fillIn = Intent().apply {
+                addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
             }
-            RemoteInput.addResultsToIntent(arrayOf(handle.remoteInput), fillIn, bundle)
+            val bundle = Bundle().apply {
+                putCharSequence(handle.primaryInput.resultKey, replyText)
+            }
+            RemoteInput.addResultsToIntent(handle.remoteInputs, fillIn, bundle)
             handle.pendingIntent.send(context, 0, fillIn)
-            true
-        }.getOrDefault(false)
+            true to "Sent direct reply to ${handle.sender}"
+        }.getOrElse { e ->
+            false to "Direct reply error: ${e.message ?: e.javaClass.simpleName}"
+        }
     }
 }

@@ -11,6 +11,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.krishna.flownode.data.WorkflowRepository
 import com.krishna.flownode.engine.WorkflowEngine
+import com.krishna.flownode.permissions.PermissionManager
+import com.krishna.flownode.service.FlowNotificationListenerService
 import com.krishna.flownode.ui.FlowNodeRoot
 import com.krishna.flownode.ui.theme.FlowNodeTheme
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +30,13 @@ class MainActivity : ComponentActivity() {
             FlowNodeTheme {
                 FlowNodeRoot()
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (PermissionManager.isNotificationListenerEnabled(this) && FlowNotificationListenerService.instance == null) {
+            FlowNotificationListenerService.requestRebindSafe(this)
         }
     }
 

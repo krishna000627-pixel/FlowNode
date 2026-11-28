@@ -491,8 +491,8 @@ class WorkflowEngine(
             "msg_direct_reply" -> {
                 val replyKey = eval("replyKey", "")
                 val replyText = eval("replyText", "")
-                val sent = ReplyBridge.sendDirectReply(context, replyKey, replyText)
-                mergeIntoJson(input, mapOf("directReplySent" to sent.toString(), "replyText" to replyText)) to "main"
+                val (sent, detail) = ReplyBridge.sendDirectReply(context, replyKey, replyText)
+                mergeIntoJson(input, mapOf("directReplySent" to sent.toString(), "replyDetail" to detail, "replyText" to replyText)) to "main"
             }
             "msg_send_sms" -> {
                 val phone = eval("phone", "")
