@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.krishna.flownode.data.WorkflowRepository
 import com.krishna.flownode.engine.ScheduleWorker
 import com.krishna.flownode.engine.WebhookServer
+import com.krishna.flownode.engine.FlowEventBus
 import com.krishna.flownode.engine.WorkflowEngine
 import com.krishna.flownode.engine.WorkflowLayoutEngine
 import com.krishna.flownode.model.ExecutionRecord
@@ -83,6 +84,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             kvStore = repo.kvAll(),
             permissions = PermissionManager.getAllStatuses(application)
         )
+        viewModelScope.launch {
+            FlowEventBus.executions.collect { rec ->
+                refreshExecutionsAndKv()
+                _uiState.update { it.copy(lastRunRecord = rec) }
+            }
+        }
     }
 
     fun toggleKeepAliveEngine() {

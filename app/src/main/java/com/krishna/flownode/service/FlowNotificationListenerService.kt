@@ -1,8 +1,10 @@
 package com.krishna.flownode.service
 
 import android.app.Notification
+import android.app.Person
 import android.content.ComponentName
 import android.content.Context
+import android.os.Build
 import android.os.Bundle
 import android.os.Parcelable
 import android.service.notification.NotificationListenerService
@@ -40,9 +42,23 @@ class FlowNotificationListenerService : NotificationListenerService() {
         if (pkg == applicationContext.packageName) return
 
         val notif = sbn.notification ?: return
-        // Skip Android group summary notifications ("2 new messages")
-        if ((notif.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
         if ((notif.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
+
+        // Collect actions from both standard notification.actions AND WearableExtender FIRST
+        val allActions = mutableListOf<Notification.Action>()
+        notif.actions?.let { allActions.addAll(it) }
+        runCatching {
+            val wearable = Notification.WearableExtender(notif)
+            allActions.addAll(wearable.actions)
+        }
+
+        val replyAction = allActions.firstOrNull { act ->
+            !act.remoteInputs.isNullOrEmpty() && act.actionIntent != null
+        }
+
+        // Only skip FLAG_GROUP_SUMMARY if it has NO RemoteInput reply action!
+        val isGroupSummary = (notif.flags and Notification.FLAG_GROUP_SUMMARY) != 0
+        if (isGroupSummary && replyAction == null) return
 
         val extras = notif.extras ?: return
         val (sender, text) = extractMessage(extras)
@@ -61,31 +77,22 @@ class FlowNotificationListenerService : NotificationListenerService() {
             recentMessages.entries.removeIf { now - it.value > 15_000L }
         }
 
-        // Collect actions from both standard notification.actions AND WearableExtender
-        val allActions = mutableListOf<Notification.Action>()
-        notif.actions?.let { allActions.addAll(it) }
-        runCatching {
-            val wearable = Notification.WearableExtender(notif)
-            allActions.addAll(wearable.actions)
-        }
-
         var replyKey = ""
-        for (action in allActions) {
-            val ris = action.remoteInputs
+        if (replyAction != null) {
+            val ris = replyAction.remoteInputs
             val primary = ris?.firstOrNull()
-            if (primary != null && action.actionIntent != null) {
+            if (primary != null && replyAction.actionIntent != null) {
                 replyKey = "reply_${sbn.key}_${now}"
                 ReplyBridge.put(
                     ReplyHandle(
                         key = replyKey,
                         packageName = pkg,
                         sender = sender,
-                        pendingIntent = action.actionIntent,
+                        pendingIntent = replyAction.actionIntent,
                         remoteInputs = ris,
                         primaryInput = primary
                     )
                 )
-                break
             }
         }
 
@@ -115,7 +122,7 @@ class FlowNotificationListenerService : NotificationListenerService() {
                             val pkgFilter = node.params["packageFilter"].orEmpty()
                             val senderFilter = node.params["senderFilter"].orEmpty()
                             val textFilter = node.params["containsText"].orEmpty()
-                            val isWa = pkg == "com.whatsapp" || pkg == "com.whatsapp.w4b"
+                            val isWa = pkg.contains("whatsapp", ignoreCase = true)
                             val pkgOk = pkgFilter.isBlank() || pkg.contains(pkgFilter, ignoreCase = true) || (pkgFilter.contains("whatsapp", true) && isWa)
                             val senderOk = senderFilter.isBlank() || sender.contains(senderFilter, ignoreCase = true)
                             val textOk = textFilter.isBlank() || text.contains(textFilter, ignoreCase = true)
@@ -139,8 +146,8 @@ class FlowNotificationListenerService : NotificationListenerService() {
                 }
             }
 
-            if (triggeredCount == 0 && (pkg == "com.whatsapp" || pkg == "com.whatsapp.w4b")) {
-                lastStatus = "WhatsApp seen from $sender, but no ACTIVE WhatsApp workflow (turn toggle ACTIVE in Workflows tab)"
+            if (triggeredCount == 0 && pkg.contains("whatsapp", ignoreCase = true)) {
+                lastStatus = "WhatsApp seen from $sender, but no ACTIVE WhatsApp workflow (turn toggle ACTIVE in Workflows)"
             }
         }
     }
@@ -149,13 +156,18 @@ class FlowNotificationListenerService : NotificationListenerService() {
         val fallbackSender = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()
             ?: extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
 
-        // Prefer MessagingStyle EXTRA_MESSAGES (used by modern WhatsApp / Meta AI / Telegram)
         @Suppress("DEPRECATION")
         val msgParcels: Array<Parcelable>? = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
         if (!msgParcels.isNullOrEmpty()) {
             val lastBundle = msgParcels.lastOrNull() as? Bundle
             val msgText = lastBundle?.getCharSequence("text")?.toString().orEmpty()
-            val msgSender = lastBundle?.getCharSequence("sender")?.toString()?.takeIf { it.isNotBlank() } ?: fallbackSender
+            val personName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                @Suppress("DEPRECATION")
+                (lastBundle?.getParcelable("sender_person") as? Person)?.name?.toString()
+            } else null
+            val msgSender = personName?.takeIf { it.isNotBlank() }
+                ?: lastBundle?.getCharSequence("sender")?.toString()?.takeIf { it.isNotBlank() }
+                ?: fallbackSender
             if (msgText.isNotBlank()) {
                 return msgSender to msgText
             }

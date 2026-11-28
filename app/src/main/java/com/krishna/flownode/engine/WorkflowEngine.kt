@@ -175,6 +175,7 @@ class WorkflowEngine(
             steps = steps
         )
         repository.appendExecution(record)
+        FlowEventBus.emitExecution(record)
         if (!allSuccess && depth == 0) {
             val errMsg = steps.firstOrNull { it.errorMessage != null }?.errorMessage ?: "Unknown error"
             val errPayload = JsonObject(
@@ -508,7 +509,7 @@ class WorkflowEngine(
             }
             "ai_gemini_chat" -> {
                 val apiKey = eval("apiKey", "")
-                val model = eval("model", "gemini-2.0-flash")
+                val model = eval("model", "gemini-2.5-flash")
                 val sys = eval("systemPrompt", "")
                 val prompt = eval("prompt", "")
                 val outKey = eval("outputKey", "aiReply")
@@ -521,6 +522,11 @@ class WorkflowEngine(
                     val escaped = jsonEscape(fullPrompt)
                     val body = "{\"contents\":[{\"parts\":[{\"text\":\"$escaped\"}]}]}"
                     val resp = performHttp("POST", url, "Content-Type: application/json", body)
+                    val code = ExpressionEvaluator.extractPath(resp, "_statusCode")?.toIntOrNull() ?: 200
+                    if (code !in 200..299) {
+                        val err = ExpressionEvaluator.extractPath(resp, "error.message") ?: resp.toString()
+                        throw IllegalStateException("Gemini HTTP $code: $err")
+                    }
                     val reply = ExpressionEvaluator.extractPath(resp, "candidates.0.content.parts.0.text") ?: resp.toString()
                     mergeIntoJson(input, mapOf(outKey to reply.trim())) to "main"
                 }
@@ -918,8 +924,8 @@ class WorkflowEngine(
         require(urlStr.startsWith("http://") || urlStr.startsWith("https://")) { "Invalid URL: $urlStr" }
         val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
             requestMethod = method
-            connectTimeout = 12_000
-            readTimeout = 15_000
+            connectTimeout = 20_000
+            readTimeout = 45_000
             headersRaw.lines().forEach { line ->
                 val idx = line.indexOf(':')
                 if (idx > 0) {

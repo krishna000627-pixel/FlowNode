@@ -24,7 +24,7 @@ object StarterTemplates {
         val n3 = WorkflowNode("wa_3", "ai_gemini_chat", "Gemini Smart Reply", 690f, 250f,
             mapOf(
                 "apiKey" to "",
-                "model" to "gemini-2.0-flash",
+                "model" to "gemini-2.5-flash",
                 "systemPrompt" to "You are Krishna's mobile AI assistant. Reply concisely in 1-2 friendly sentences.",
                 "prompt" to "From {{ \$json.sender }}: {{ \$json.text }}",
                 "outputKey" to "aiReply"

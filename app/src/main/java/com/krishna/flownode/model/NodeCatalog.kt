@@ -201,7 +201,7 @@ object NodeCatalog {
             "Calls Google Gemini API to generate smart replies, summaries, or JSON",
             defaultParams = mapOf(
                 "apiKey" to "",
-                "model" to "gemini-2.0-flash",
+                "model" to "gemini-2.5-flash",
                 "systemPrompt" to "Reply briefly and politely like a personal mobile assistant.",
                 "prompt" to "Message from {{ \$json.sender }}: {{ \$json.text }}",
                 "outputKey" to "aiReply"
