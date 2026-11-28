@@ -86,4 +86,8 @@ class WorkflowRepository(private val context: Context) {
     var webhookPort: Int
         get() = settingsPrefs.getInt("webhook_port", 8787)
         set(value) = settingsPrefs.edit().putInt("webhook_port", value).apply()
+
+    var keepAliveEnabled: Boolean
+        get() = settingsPrefs.getBoolean("keep_alive_enabled", false)
+        set(value) = settingsPrefs.edit().putBoolean("keep_alive_enabled", value).apply()
 }

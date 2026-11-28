@@ -16,6 +16,7 @@ import com.krishna.flownode.model.WorkflowEdge
 import com.krishna.flownode.model.WorkflowNode
 import com.krishna.flownode.permissions.PermissionItem
 import com.krishna.flownode.permissions.PermissionManager
+import com.krishna.flownode.service.FlowKeepAliveService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +39,7 @@ data class MainUiState(
     val isRunning: Boolean = false,
     val lastRunRecord: ExecutionRecord? = null,
     val webhookRunning: Boolean = false,
+    val keepAliveRunning: Boolean = false,
     val webhookPort: Int = 8787,
     val kvStore: Map<String, String> = emptyMap(),
     val permissions: List<PermissionItem> = emptyList(),
@@ -76,13 +78,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             activeWorkflowId = loaded.firstOrNull()?.id,
             executions = repo.loadExecutions(),
             webhookPort = repo.webhookPort,
+            keepAliveRunning = FlowKeepAliveService.isRunning,
             kvStore = repo.kvAll(),
             permissions = PermissionManager.getAllStatuses(application)
         )
     }
 
+    fun toggleKeepAliveEngine() {
+        val app = getApplication<Application>()
+        if (FlowKeepAliveService.isRunning) {
+            FlowKeepAliveService.stop(app)
+            repo.keepAliveEnabled = false
+            _uiState.update { it.copy(keepAliveRunning = false, snackbarMessage = "24/7 Background Engine stopped") }
+        } else {
+            FlowKeepAliveService.start(app)
+            repo.keepAliveEnabled = true
+            _uiState.update { it.copy(keepAliveRunning = true, snackbarMessage = "24/7 Background Engine started") }
+        }
+    }
+
     fun refreshPermissions() {
-        _uiState.update { it.copy(permissions = PermissionManager.getAllStatuses(getApplication())) }
+        _uiState.update { it.copy(permissions = PermissionManager.getAllStatuses(getApplication()), keepAliveRunning = FlowKeepAliveService.isRunning) }
     }
 
     fun selectTab(tab: MainTab) {

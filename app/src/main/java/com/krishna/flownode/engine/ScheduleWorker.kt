@@ -21,7 +21,16 @@ class ScheduleWorker(
         val repo = WorkflowRepository(applicationContext)
         val wf = repo.loadWorkflows().firstOrNull { it.id == workflowId } ?: return Result.success()
         if (!wf.isActive) return Result.success()
-        WorkflowEngine(applicationContext, repo).execute(wf, triggerSource = "Schedule")
+
+        val isRss = wf.nodes.any { it.typeId == "trigger_rss_feed" }
+        val engine = WorkflowEngine(applicationContext, repo)
+        if (isRss) {
+            val rec = engine.execute(wf, triggerSource = "RSS Poll")
+            val firstOut = rec.steps.firstOrNull()?.outputJson.orEmpty()
+            repo.kvSet("_last_rss_${wf.id}", firstOut.take(120))
+        } else {
+            engine.execute(wf, triggerSource = "Schedule")
+        }
         return Result.success()
     }
 
@@ -31,7 +40,7 @@ class ScheduleWorker(
         fun syncSchedule(context: Context, workflow: Workflow) {
             val wm = WorkManager.getInstance(context)
             val uniqueName = "flownode_sched_${workflow.id}"
-            val schedNode = workflow.nodes.firstOrNull { it.typeId == "trigger_schedule" }
+            val schedNode = workflow.nodes.firstOrNull { it.typeId == "trigger_schedule" || it.typeId == "trigger_rss_feed" }
 
             if (!workflow.isActive || schedNode == null) {
                 wm.cancelUniqueWork(uniqueName)

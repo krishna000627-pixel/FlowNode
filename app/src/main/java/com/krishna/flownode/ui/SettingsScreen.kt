@@ -72,6 +72,38 @@ fun SettingsScreen(state: MainUiState, vm: MainViewModel) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // 0. 24/7 Background Trigger Engine Card
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(FlowColors.Surface)
+                    .border(1.dp, FlowColors.Border, RoundedCornerShape(14.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("24/7 Background Trigger Engine", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FlowColors.TextPrimary)
+                        Text(
+                            if (state.keepAliveRunning) "Running · Shake, Screen, Wi-Fi, BT, Headset, Calls, Clipboard, Files & Geofence" else "Stopped · Enable for real-time sensor & connectivity triggers",
+                            fontSize = 11.sp,
+                            color = if (state.keepAliveRunning) FlowColors.SuccessGreen else FlowColors.TextSecondary
+                        )
+                    }
+                    Switch(
+                        checked = state.keepAliveRunning,
+                        onCheckedChange = { vm.toggleKeepAliveEngine() },
+                        colors = SwitchDefaults.colors(checkedTrackColor = FlowColors.SuccessGreen)
+                    )
+                }
+                Text(
+                    "Also included: Native Quick Settings Tile (FlowNode Trigger) + NFC Tag Dispatch + Auto Error Trigger",
+                    fontSize = 11.sp,
+                    color = FlowColors.DeviceCyan
+                )
+            }
+
             // 1. 17-Permission Non-Root Reliability Hub
             Column(
                 modifier = Modifier
@@ -222,7 +254,7 @@ fun SettingsScreen(state: MainUiState, vm: MainViewModel) {
             }
 
             Spacer(Modifier.height(8.dp))
-            Text("FlowNode v1.0.0 · com.krishna.flownode · 110 Non-Root Nodes · App Hub Ready", fontSize = 11.sp, color = FlowColors.TextSecondary)
+            Text("FlowNode v2.0.0 · com.krishna.flownode · 110 Non-Root Nodes · App Hub Ready", fontSize = 11.sp, color = FlowColors.TextSecondary)
         }
     }
 }

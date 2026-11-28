@@ -27,6 +27,9 @@ class FlowBroadcastReceiver : BroadcastReceiver() {
 
                 when (action) {
                     Intent.ACTION_BOOT_COMPLETED -> {
+                        if (repo.keepAliveEnabled) {
+                            runCatching { FlowKeepAliveService.start(context.applicationContext) }
+                        }
                         active.forEach { wf ->
                             ScheduleWorker.syncSchedule(context.applicationContext, wf)
                             if (wf.nodes.any { it.typeId == "trigger_power_boot" }) {

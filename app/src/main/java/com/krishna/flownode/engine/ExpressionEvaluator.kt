@@ -12,8 +12,8 @@ import java.util.Locale
 
 object ExpressionEvaluator {
 
-    private val exprRegex = Regex("\{\{\s*(.*?)\s*\}\}")
-    private val nodeRefRegex = Regex("^\u0024node\[['\"](.+?)['\"]\]\.(.+)$")
+    private val exprRegex = Regex("""\{\{\s*(.*?)\s*\}\}""")
+    private val nodeRefRegex = Regex("""^${'$'}node\[['"](.+?)['"]\]\.(.+)$""")
     private val parser = Json { ignoreUnknownKeys = true; isLenient = true }
 
     fun evaluate(

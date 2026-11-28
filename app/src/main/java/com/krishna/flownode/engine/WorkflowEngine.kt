@@ -175,6 +175,21 @@ class WorkflowEngine(
             steps = steps
         )
         repository.appendExecution(record)
+        if (!allSuccess && depth == 0) {
+            val errMsg = steps.firstOrNull { it.errorMessage != null }?.errorMessage ?: "Unknown error"
+            val errPayload = JsonObject(
+                mapOf(
+                    "failedWorkflowId" to JsonPrimitive(workflow.id),
+                    "failedWorkflowName" to JsonPrimitive(workflow.name),
+                    "errorMessage" to JsonPrimitive(errMsg)
+                )
+            ).toString()
+            repository.loadWorkflows()
+                .filter { it.isActive && it.id != workflow.id && it.nodes.any { n -> n.typeId == "trigger_error" } }
+                .forEach { errWf ->
+                    execute(errWf, triggerSource = "Error Trigger", overrideInputJson = errPayload, depth = 1)
+                }
+        }
         record
     }
 
@@ -1055,7 +1070,8 @@ Content-Type: application/json", body) to "main"
 
     private fun jsonEscape(s: String): String =
         s.replace("\\", "\\\\").replace("\"", "\\\"").replace("
-", "\\n").replace("", "")
+", "\\n").replace("
+", "")
 
     private fun mergeIntoJson(base: JsonElement, extras: Map<String, String>): JsonObject {
         val map = mutableMapOf<String, JsonElement>()
